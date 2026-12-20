@@ -1,12 +1,34 @@
 {
   "name": "focusrite-control-service",
   "version": "1.0.0",
-  "description": "Standalone Windows background service and native tray companion for Focusrite Scarlett 18i20 4th Gen via Focusrite Control 2 AES70",
+  "description": "Standalone Windows background service and native .NET 8 WPF tray companion for Focusrite Scarlett 18i20 4th Gen via Focusrite Control 2 AES70",
+  "author": "Julian Brendlin",
+  "license": "MIT",
   "type": "module",
-  "private": true,
   "engines": {
     "node": ">=20"
   },
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/brendlij/focusrite-control-service.git"
+  },
+  "homepage": "https://github.com/brendlij/focusrite-control-service#readme",
+  "bugs": {
+    "url": "https://github.com/brendlij/focusrite-control-service/issues"
+  },
+  "keywords": [
+    "focusrite",
+    "scarlett",
+    "18i20",
+    "focusrite-control-2",
+    "aes70",
+    "windows-service",
+    "tray-app",
+    "mqtt",
+    "home-assistant",
+    "homekit",
+    "rest-api"
+  ],
   "bin": {
     "focusrite-service": "./src/index.js"
   },
@@ -17,7 +39,8 @@
     "pair": "node src/index.js pair",
     "test": "node --test test/*.test.js",
     "test:live": "node test/live-hardware.mjs",
-    "build:tray": "powershell -NoProfile -ExecutionPolicy Bypass -File scripts/build-tray.ps1"
+    "build:tray": "powershell -NoProfile -ExecutionPolicy Bypass -File scripts/build-tray.ps1",
+    "build:release": "powershell -NoProfile -ExecutionPolicy Bypass -File scripts/build-release.ps1"
   },
   "dependencies": {
     "aes70": "^2.0.19",
@@ -28,6 +51,5 @@
     "mqtt": "^5.10.14",
     "jsqr": "^1.4.0",
     "pngjs": "^7.0.0"
-  },
-  "license": "MIT"
+  }
 }
