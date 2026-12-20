@@ -5,7 +5,8 @@
         Width="820" Height="600" MinWidth="700" MinHeight="500"
         WindowStartupLocation="CenterScreen"
         Background="{DynamicResource SurfaceBg}"
-        Foreground="{DynamicResource PrimaryText}">
+        Foreground="{DynamicResource PrimaryText}"
+        PreviewKeyDown="Window_PreviewKeyDown">
     <Grid>
         <Grid.ColumnDefinitions>
             <ColumnDefinition Width="212"/>

@@ -33,7 +33,7 @@ public partial class SettingsWindow : Window
         _fc2 = fc2;
         _hotkeys = hotkeys;
         SourceInitialized += (_, _) => ThemeManager.ApplyWindowChrome(this);
-        Closed += (_, _) => _hotkeys.IsSuspended = false;
+        Closed += (_, _) => _hotkeys.ResumeAfterRecording();
     }
 
     private void Nav_Checked(object sender, RoutedEventArgs e)
@@ -265,7 +265,7 @@ public partial class SettingsWindow : Window
             if (restorePrevious) SetShortcutValue(_recordingBox, GetShortcutValue(_recordingBox));
             _recordingBox = null;
         }
-        _hotkeys.IsSuspended = false;
+        _hotkeys.ResumeAfterRecording();
     }
 
     private void ShortcutBox_Click(object sender, MouseButtonEventArgs e)
@@ -275,16 +275,28 @@ public partial class SettingsWindow : Window
         if (_recordingBox != null && _recordingBox != box) StopRecording(true);
 
         _recordingBox = box;
-        _hotkeys.IsSuspended = true;
-        box.Focus();
+        _hotkeys.PauseForRecording();
+        box.Focusable = true;
+        Keyboard.Focus(box);
         box.Text = RecordingPrompt;
         box.Foreground = (Brush)FindResource("AccentBrush");
         ShortcutHintText.Text = "Listening… press a combination with Ctrl / Alt / Shift / Win (or F13–F24), or press Space to clear.";
     }
 
+    private void Window_PreviewKeyDown(object sender, System.Windows.Input.KeyEventArgs e)
+    {
+        if (_recordingBox == null) return;
+        HandleRecordedKey(_recordingBox, e);
+    }
+
     private void ShortcutBox_PreviewKeyDown(object sender, System.Windows.Input.KeyEventArgs e)
     {
         if (sender is not TextBox box || _recordingBox != box) return;
+        HandleRecordedKey(box, e);
+    }
+
+    private void HandleRecordedKey(TextBox box, System.Windows.Input.KeyEventArgs e)
+    {
         e.Handled = true;
 
         Key key = e.Key == Key.System ? e.SystemKey : e.Key;

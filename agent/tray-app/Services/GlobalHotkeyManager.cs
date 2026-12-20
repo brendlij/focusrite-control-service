@@ -16,10 +16,26 @@ public sealed class GlobalHotkeyManager : IDisposable
 
     private readonly HwndSource _hwndSource;
     private readonly Dictionary<int, string> _registered = new();
+    private ShortcutsConfigDto? _lastShortcuts;
     private int _nextId = 9000;
 
     public bool IsSuspended { get; set; }
     public event Action<string>? HotkeyTriggered;
+
+    public void PauseForRecording()
+    {
+        IsSuspended = true;
+        UnregisterAll();
+    }
+
+    public void ResumeAfterRecording()
+    {
+        IsSuspended = false;
+        if (_lastShortcuts != null)
+        {
+            ApplyShortcuts(_lastShortcuts);
+        }
+    }
 
     private static readonly HashSet<string> ReservedCombos = new(StringComparer.OrdinalIgnoreCase)
     {
@@ -60,6 +76,7 @@ public sealed class GlobalHotkeyManager : IDisposable
 
     public Dictionary<string, bool> ApplyShortcuts(ShortcutsConfigDto? shortcuts)
     {
+        _lastShortcuts = shortcuts;
         UnregisterAll();
         var results = new Dictionary<string, bool>();
         if (shortcuts == null) return results;
