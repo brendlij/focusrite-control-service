@@ -1,0 +1,88 @@
+<Window x:Class="FocusriteTray.Views.StatusWindow"
+        xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        Title="Focusrite Scarlett — Device Status &amp; Controls"
+        Width="920" Height="640" MinWidth="760" MinHeight="520"
+        WindowStartupLocation="CenterScreen"
+        Background="{DynamicResource SurfaceBg}"
+        Foreground="{DynamicResource PrimaryText}">
+    <Grid>
+        <Grid.ColumnDefinitions>
+            <ColumnDefinition Width="212"/>
+            <ColumnDefinition Width="*"/>
+        </Grid.ColumnDefinitions>
+
+        <!-- Sidebar -->
+        <Border Grid.Column="0" Background="{DynamicResource SidebarBg}"
+                BorderBrush="{DynamicResource DividerBrush}" BorderThickness="0,0,1,0" Padding="14,18">
+            <StackPanel>
+                <StackPanel Margin="6,0,6,20">
+                    <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
+                        <Ellipse Width="10" Height="10" Fill="{DynamicResource SuccessBrush}" Margin="0,0,8,0"/>
+                        <TextBlock x:Name="OverviewTitle" Text="Scarlett 18i20" FontSize="14" FontWeight="Bold" TextTrimming="CharacterEllipsis"/>
+                    </StackPanel>
+                    <TextBlock Text="Hardware Monitor &amp; Mixer" Foreground="{DynamicResource SecondaryText}"
+                               FontSize="11" Margin="18,2,0,0"/>
+                </StackPanel>
+
+                <RadioButton x:Name="NavOverview" Content="◈   Device Info" Style="{StaticResource NavTabButton}"
+                             IsChecked="True" Checked="Nav_Checked"/>
+                <RadioButton x:Name="NavInputs" Content="◉   Preamps (1–8)" Style="{StaticResource NavTabButton}"
+                             Checked="Nav_Checked"/>
+                <RadioButton x:Name="NavOutputs" Content="⇄   Outputs &amp; Mixes" Style="{StaticResource NavTabButton}"
+                             Checked="Nav_Checked"/>
+            </StackPanel>
+        </Border>
+
+        <!-- Content -->
+        <ScrollViewer Grid.Column="1" VerticalScrollBarVisibility="Auto" Padding="24,20">
+            <Grid>
+                <!-- OVERVIEW -->
+                <StackPanel x:Name="PanelOverview">
+                    <TextBlock Text="Device Information" Style="{StaticResource SectionTitle}"/>
+                    <TextBlock Text="Live connection, firmware, AES70 capabilities, and integration status."
+                               Style="{StaticResource SectionSubtitle}"/>
+                    <Border Style="{StaticResource SettingCard}">
+                        <TextBlock x:Name="OverviewGridText" FontFamily="Consolas" FontSize="12"
+                                   LineHeight="22" Foreground="{DynamicResource PrimaryText}" TextWrapping="Wrap"/>
+                    </Border>
+                </StackPanel>
+
+                <!-- INPUTS -->
+                <StackPanel x:Name="PanelInputs" Visibility="Collapsed">
+                    <Grid Margin="0,0,0,12">
+                        <StackPanel>
+                            <TextBlock Text="Analogue Preamps (Inputs 1–8)" Style="{StaticResource SectionTitle}"/>
+                            <TextBlock Text="Enabling +48V Phantom Power always requires explicit confirmation."
+                                       Foreground="{DynamicResource SecondaryText}" FontSize="12"/>
+                        </StackPanel>
+                        <Button Content="Refresh Inputs" Style="{StaticResource PillButton}"
+                                HorizontalAlignment="Right" VerticalAlignment="Center" Click="RefreshInputsBtn_Click"/>
+                    </Grid>
+                    <StackPanel x:Name="InputsPanel"/>
+                </StackPanel>
+
+                <!-- OUTPUTS & MIXES -->
+                <StackPanel x:Name="PanelOutputs" Visibility="Collapsed">
+                    <TextBlock Text="Outputs &amp; Internal Mixes" Style="{StaticResource SectionTitle}"/>
+                    <TextBlock Text="Analogue line outputs, headphone amplifiers, and Mix A–F destinations."
+                               Style="{StaticResource SectionSubtitle}"/>
+
+                    <Border Style="{StaticResource SettingCard}">
+                        <StackPanel>
+                            <TextBlock Text="Line &amp; Headphone Outputs" FontSize="13.5" FontWeight="SemiBold" Margin="0,0,0,12"/>
+                            <StackPanel x:Name="OutputsPanel"/>
+                        </StackPanel>
+                    </Border>
+
+                    <Border Style="{StaticResource SettingCard}">
+                        <StackPanel>
+                            <TextBlock Text="Internal Mixes (Mix A – F)" FontSize="13.5" FontWeight="SemiBold" Margin="0,0,0,12"/>
+                            <StackPanel x:Name="MixesPanel"/>
+                        </StackPanel>
+                    </Border>
+                </StackPanel>
+            </Grid>
+        </ScrollViewer>
+    </Grid>
+</Window>

@@ -1,0 +1,282 @@
+using System.Diagnostics;
+using System.IO;
+using System.Windows;
+using System.Windows.Controls;
+using FocusriteTray.Models;
+using FocusriteTray.Services;
+using Microsoft.Win32;
+
+namespace FocusriteTray.Views;
+
+public partial class SettingsWindow : Window
+{
+    private readonly IpcClient _ipc;
+    private readonly Fc2WindowManager _fc2;
+    private string? _logsDir;
+    private string? _pendingServerKey;
+    private string? _fc2ExePath;
+
+    public SettingsWindow(IpcClient ipc, Fc2WindowManager fc2)
+    {
+        InitializeComponent();
+        _ipc = ipc;
+        _fc2 = fc2;
+        SourceInitialized += (_, _) => ThemeManager.ApplyWindowChrome(this);
+    }
+
+    private void Nav_Checked(object sender, RoutedEventArgs e)
+    {
+        if (!IsLoaded) return;
+        PanelGeneral.Visibility = NavGeneral.IsChecked == true ? Visibility.Visible : Visibility.Collapsed;
+        PanelProfiles.Visibility = NavProfiles.IsChecked == true ? Visibility.Visible : Visibility.Collapsed;
+        PanelIntegrations.Visibility = NavIntegrations.IsChecked == true ? Visibility.Visible : Visibility.Collapsed;
+        PanelDevice.Visibility = NavDevice.IsChecked == true ? Visibility.Visible : Visibility.Collapsed;
+        PanelShortcuts.Visibility = NavShortcuts.IsChecked == true ? Visibility.Visible : Visibility.Collapsed;
+        PanelAdvanced.Visibility = NavAdvanced.IsChecked == true ? Visibility.Visible : Visibility.Collapsed;
+    }
+
+    public void LoadFromOverview(ServiceOverview overview)
+    {
+        var cfg = overview.Config;
+        if (cfg != null)
+        {
+            StartWithWindowsBox.IsChecked = cfg.Ui?.StartWithWindows ?? true;
+            AutoStartFc2Box.IsChecked = cfg.Fc2?.AutoStart ?? true;
+            HideFc2BgBox.IsChecked = cfg.Fc2?.HideToBackground ?? true;
+            NotificationsBox.IsChecked = cfg.Ui?.Notifications ?? true;
+            SelectCombo(ThemeCombo, cfg.Ui?.Theme ?? "system");
+
+            MainProfileNameBox.Text = cfg.MonitorProfiles?.Main?.Name ?? "Main";
+            AltProfileNameBox.Text = cfg.MonitorProfiles?.Alt?.Name ?? "ALT";
+
+            ApiEnabledBox.IsChecked = cfg.Api?.Enabled ?? true;
+            ApiHostBox.Text = cfg.Api?.Host ?? "127.0.0.1";
+            ApiPortBox.Text = (cfg.Api?.Port ?? 41780).ToString();
+            ApiTokenBox.Text = cfg.Api?.AccessToken ?? "";
+
+            MqttEnabledBox.IsChecked = cfg.Mqtt?.Enabled ?? false;
+            MqttTlsBox.IsChecked = cfg.Mqtt?.Tls ?? false;
+            MqttDiscoveryBox.IsChecked = cfg.Mqtt?.DiscoveryEnabled ?? true;
+            MqttHostBox.Text = cfg.Mqtt?.Host ?? "127.0.0.1";
+            MqttPortBox.Text = (cfg.Mqtt?.Port ?? 1883).ToString();
+            MqttUserBox.Text = cfg.Mqtt?.Username ?? "";
+            MqttPassBox.Text = cfg.Mqtt?.Password ?? "";
+            MqttBaseTopicBox.Text = cfg.Mqtt?.BaseTopic ?? "focusrite/scarlett";
+            MqttPrefixBox.Text = cfg.Mqtt?.DiscoveryPrefix ?? "homeassistant";
+
+            ShortcutVolUpBox.Text = cfg.Ui?.Shortcuts?.VolumeUp ?? "";
+            ShortcutVolDownBox.Text = cfg.Ui?.Shortcuts?.VolumeDown ?? "";
+            ShortcutMuteBox.Text = cfg.Ui?.Shortcuts?.ToggleMute ?? "";
+            ShortcutDimBox.Text = cfg.Ui?.Shortcuts?.ToggleDim ?? "";
+            ShortcutAltBox.Text = cfg.Ui?.Shortcuts?.ToggleAlt ?? "";
+            VolumeStepBox.Text = (cfg.Ui?.VolumeStepDb ?? 2).ToString();
+
+            StatePollBox.Text = (cfg.Polling?.StateIntervalMs ?? 5000).ToString();
+            MeterPollBox.Text = (cfg.Polling?.MeterIntervalMs ?? 0).ToString();
+            ReconnectInitBox.Text = (cfg.Reconnect?.InitialDelayMs ?? 1000).ToString();
+            ReconnectMaxBox.Text = (cfg.Reconnect?.MaxDelayMs ?? 30000).ToString();
+            SelectCombo(LogLevelCombo, cfg.Logging?.Level ?? "info");
+
+            _fc2ExePath = cfg.Fc2?.ExecutablePath;
+        }
+        SyncOverview(overview);
+    }
+
+    public void SyncOverview(ServiceOverview overview)
+    {
+        _logsDir = overview.Diagnostics?.LogsDir;
+        _pendingServerKey = overview.Diagnostics?.PendingServerPublicKey;
+
+        SidebarStatusText.Text = $"{overview.Device?.ProductName ?? "Scarlett"} • {overview.Health?.Connection?.State ?? "OFFLINE"}";
+        PendingKeyBanner.Visibility = !string.IsNullOrWhiteSpace(_pendingServerKey) ? Visibility.Visible : Visibility.Collapsed;
+        PendingKeyText.Text = $"Discovered key: {_pendingServerKey}";
+
+        DeviceDiagText.Text =
+            $"Device:          {overview.Device?.ProductName ?? "Not connected"}\n" +
+            $"Serial Number:   {overview.Device?.SerialNumber ?? "—"}\n" +
+            $"Firmware:        {overview.Device?.FirmwareVersion ?? "—"}\n" +
+            $"Connection:      {overview.Health?.Connection?.State ?? "UNKNOWN"} ({overview.Health?.Connection?.Reason ?? ""})\n" +
+            $"FC2 Endpoint:    {overview.Health?.Fc2?.Host ?? "—"}:{overview.Health?.Fc2?.SecurePort?.ToString() ?? "—"} ({overview.Health?.Fc2?.DiscoverySource ?? "—"})\n" +
+            $"REST API:        {(overview.Health?.Api?.Listening == true ? $"http://{overview.Health.Api.Host}:{overview.Health.Api.Port}" : "Stopped")}\n" +
+            $"MQTT Status:     {(overview.Health?.Mqtt?.Enabled == true ? (overview.Health.Mqtt.Connected ? "Connected" : $"Disconnected ({overview.Health.Mqtt.LastError})") : "Disabled")}\n" +
+            $"Last Comm:       {overview.Health?.LastCommunicationAt ?? "Never"}";
+    }
+
+    private static void SelectCombo(System.Windows.Controls.ComboBox combo, string value)
+    {
+        foreach (ComboBoxItem item in combo.Items)
+        {
+            if (string.Equals(item.Content?.ToString(), value, StringComparison.OrdinalIgnoreCase))
+            {
+                combo.SelectedItem = item;
+                return;
+            }
+        }
+        if (combo.Items.Count > 0) combo.SelectedIndex = 0;
+    }
+
+    private static void SetWindowsStartupRegistry(bool enable)
+    {
+        try
+        {
+            using var key = Registry.CurrentUser.OpenSubKey(@"Software\Microsoft\Windows\CurrentVersion\Run", writable: true);
+            if (key == null) return;
+            const string valueName = "FocusriteControlTray";
+            if (enable)
+            {
+                string? exe = Environment.ProcessPath;
+                if (!string.IsNullOrEmpty(exe)) key.SetValue(valueName, $"\"{exe}\"");
+            }
+            else
+            {
+                key.DeleteValue(valueName, throwOnMissingValue: false);
+            }
+        }
+        catch { }
+    }
+
+    private async void SaveBtn_Click(object sender, RoutedEventArgs e)
+    {
+        SaveFeedbackText.Text = "Saving...";
+        string theme = ((ThemeCombo.SelectedItem as ComboBoxItem)?.Content?.ToString() ?? "system").ToLowerInvariant();
+        string logLevel = (LogLevelCombo.SelectedItem as ComboBoxItem)?.Content?.ToString() ?? "info";
+
+        var patch = new
+        {
+            fc2 = new
+            {
+                autoStart = AutoStartFc2Box.IsChecked == true,
+                hideToBackground = HideFc2BgBox.IsChecked == true,
+            },
+            monitorProfiles = new
+            {
+                main = new { position = 0, name = MainProfileNameBox.Text.Trim() },
+                alt = new { position = 1, name = AltProfileNameBox.Text.Trim() },
+            },
+            api = new
+            {
+                enabled = ApiEnabledBox.IsChecked == true,
+                host = ApiHostBox.Text.Trim(),
+                port = int.TryParse(ApiPortBox.Text, out int apiPort) ? apiPort : 41780,
+                accessToken = ApiTokenBox.Text.Trim(),
+            },
+            mqtt = new
+            {
+                enabled = MqttEnabledBox.IsChecked == true,
+                tls = MqttTlsBox.IsChecked == true,
+                discoveryEnabled = MqttDiscoveryBox.IsChecked == true,
+                host = MqttHostBox.Text.Trim(),
+                port = int.TryParse(MqttPortBox.Text, out int mqttPort) ? mqttPort : 1883,
+                username = MqttUserBox.Text.Trim(),
+                password = MqttPassBox.Text,
+                baseTopic = MqttBaseTopicBox.Text.Trim(),
+                discoveryPrefix = MqttPrefixBox.Text.Trim(),
+            },
+            polling = new
+            {
+                stateIntervalMs = int.TryParse(StatePollBox.Text, out int sp) ? sp : 5000,
+                meterIntervalMs = int.TryParse(MeterPollBox.Text, out int mp) ? mp : 0,
+            },
+            reconnect = new
+            {
+                initialDelayMs = int.TryParse(ReconnectInitBox.Text, out int ri) ? ri : 1000,
+                maxDelayMs = int.TryParse(ReconnectMaxBox.Text, out int rm) ? rm : 30000,
+            },
+            ui = new
+            {
+                startWithWindows = StartWithWindowsBox.IsChecked == true,
+                theme,
+                notifications = NotificationsBox.IsChecked == true,
+                volumeStepDb = double.TryParse(VolumeStepBox.Text, out double vs) ? vs : 2.0,
+                shortcuts = new
+                {
+                    volumeUp = ShortcutVolUpBox.Text.Trim(),
+                    volumeDown = ShortcutVolDownBox.Text.Trim(),
+                    toggleMute = ShortcutMuteBox.Text.Trim(),
+                    toggleDim = ShortcutDimBox.Text.Trim(),
+                    toggleAlt = ShortcutAltBox.Text.Trim(),
+                },
+            },
+            logging = new { level = logLevel },
+        };
+
+        var (ok, err, _) = await _ipc.SendCommandAsync("config.update", patch);
+        if (ok)
+        {
+            SetWindowsStartupRegistry(StartWithWindowsBox.IsChecked == true);
+            ThemeManager.ApplyTheme(theme);
+            SaveFeedbackText.Text = "Saved successfully.";
+        }
+        else
+        {
+            SaveFeedbackText.Text = $"Save failed: {err}";
+        }
+    }
+
+    private async void TestMqttBtn_Click(object sender, RoutedEventArgs e)
+    {
+        var (ok, err, res) = await _ipc.SendCommandAsync("service.testMqtt");
+        MqttStatusLabel.Text = ok ? (res?.ToString() ?? "OK") : $"Error: {err}";
+    }
+
+    private async void AuthorizeKeyBtn_Click(object sender, RoutedEventArgs e)
+    {
+        if (string.IsNullOrWhiteSpace(_pendingServerKey)) return;
+        var answer = System.Windows.MessageBox.Show(
+            $"Authorize new Focusrite Control 2 server public key?\n\n{_pendingServerKey}",
+            "Confirm Server Identity", MessageBoxButton.YesNo, MessageBoxImage.Warning);
+        if (answer != MessageBoxResult.Yes) return;
+
+        var (ok, err, _) = await _ipc.SendCommandAsync("service.authorizeServerKey", new { serverPublicKey = _pendingServerKey });
+        SaveFeedbackText.Text = ok ? "Server key authorized; reconnecting..." : $"Failed: {err}";
+    }
+
+    private async void RediscoverBtn_Click(object sender, RoutedEventArgs e)
+    {
+        SaveFeedbackText.Text = "Rediscovering AES70 capabilities...";
+        var (ok, err, _) = await _ipc.SendCommandAsync("service.rediscover");
+        SaveFeedbackText.Text = ok ? "Capabilities rediscovered." : $"Error: {err}";
+    }
+
+    private async void ReconnectBtn_Click(object sender, RoutedEventArgs e)
+    {
+        await _ipc.SendCommandAsync("service.reconnect");
+        SaveFeedbackText.Text = "Reconnect triggered.";
+    }
+
+    private async void OpenFc2Btn_Click(object sender, RoutedEventArgs e)
+        => await _fc2.ShowFc2WindowAsync(_fc2ExePath);
+
+    private void OpenLogsBtn_Click(object sender, RoutedEventArgs e)
+    {
+        if (!string.IsNullOrWhiteSpace(_logsDir) && Directory.Exists(_logsDir))
+        {
+            Process.Start(new ProcessStartInfo("explorer.exe", _logsDir) { UseShellExecute = true });
+        }
+        else
+        {
+            SaveFeedbackText.Text = "Logs directory not available yet.";
+        }
+    }
+
+    private void RestartServiceBtn_Click(object sender, RoutedEventArgs e)
+    {
+        try
+        {
+            Process.Start(new ProcessStartInfo
+            {
+                FileName = "powershell.exe",
+                Arguments = "-NoProfile -Command \"Stop-ScheduledTask -TaskName FocusriteControlService -EA SilentlyContinue; Start-Sleep 1; Start-ScheduledTask -TaskName FocusriteControlService\"",
+                UseShellExecute = true,
+                WindowStyle = ProcessWindowStyle.Hidden,
+            });
+            SaveFeedbackText.Text = "Background service restart triggered.";
+        }
+        catch (Exception ex)
+        {
+            SaveFeedbackText.Text = $"Could not restart service: {ex.Message}";
+        }
+    }
+
+    private void CloseBtn_Click(object sender, RoutedEventArgs e) => Close();
+}

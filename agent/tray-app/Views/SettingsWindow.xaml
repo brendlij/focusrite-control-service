@@ -1,0 +1,339 @@
+<Window x:Class="FocusriteTray.Views.SettingsWindow"
+        xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        Title="Focusrite Control — Settings"
+        Width="820" Height="600" MinWidth="700" MinHeight="500"
+        WindowStartupLocation="CenterScreen"
+        Background="{DynamicResource SurfaceBg}"
+        Foreground="{DynamicResource PrimaryText}">
+    <Grid>
+        <Grid.ColumnDefinitions>
+            <ColumnDefinition Width="212"/>
+            <ColumnDefinition Width="*"/>
+        </Grid.ColumnDefinitions>
+
+        <!-- Left Sidebar Navigation -->
+        <Border Grid.Column="0" Background="{DynamicResource SidebarBg}"
+                BorderBrush="{DynamicResource DividerBrush}" BorderThickness="0,0,1,0" Padding="14,18">
+            <DockPanel>
+                <StackPanel DockPanel.Dock="Top" Margin="6,0,6,20">
+                    <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
+                        <Ellipse Width="10" Height="10" Fill="{DynamicResource AccentBrush}" Margin="0,0,8,0"/>
+                        <TextBlock Text="Focusrite Control" FontSize="14" FontWeight="Bold"/>
+                    </StackPanel>
+                    <TextBlock Text="Windows Service &amp; Tray" Foreground="{DynamicResource SecondaryText}"
+                               FontSize="11" Margin="18,2,0,0"/>
+                </StackPanel>
+
+                <StackPanel DockPanel.Dock="Bottom" Margin="6,12,6,0">
+                    <TextBlock x:Name="SidebarStatusText" Text="Connected"
+                               Foreground="{DynamicResource SecondaryText}" FontSize="11"/>
+                </StackPanel>
+
+                <StackPanel>
+                    <RadioButton x:Name="NavGeneral" Content="⚙   General" Style="{StaticResource NavTabButton}"
+                                 IsChecked="True" Checked="Nav_Checked"/>
+                    <RadioButton x:Name="NavProfiles" Content="◎   Monitor Profiles" Style="{StaticResource NavTabButton}"
+                                 Checked="Nav_Checked"/>
+                    <RadioButton x:Name="NavIntegrations" Content="⇄   Integrations" Style="{StaticResource NavTabButton}"
+                                 Checked="Nav_Checked"/>
+                    <RadioButton x:Name="NavDevice" Content="◈   Device" Style="{StaticResource NavTabButton}"
+                                 Checked="Nav_Checked"/>
+                    <RadioButton x:Name="NavShortcuts" Content="⌨   Shortcuts" Style="{StaticResource NavTabButton}"
+                                 Checked="Nav_Checked"/>
+                    <RadioButton x:Name="NavAdvanced" Content="☰   Advanced" Style="{StaticResource NavTabButton}"
+                                 Checked="Nav_Checked"/>
+                </StackPanel>
+            </DockPanel>
+        </Border>
+
+        <!-- Right Content & Footer -->
+        <Grid Grid.Column="1">
+            <Grid.RowDefinitions>
+                <RowDefinition Height="*"/>
+                <RowDefinition Height="Auto"/>
+            </Grid.RowDefinitions>
+
+            <ScrollViewer Grid.Row="0" VerticalScrollBarVisibility="Auto" Padding="24,20,24,12">
+                <Grid MaxWidth="560" HorizontalAlignment="Left">
+
+                    <!-- GENERAL -->
+                    <StackPanel x:Name="PanelGeneral">
+                        <TextBlock Text="General" Style="{StaticResource SectionTitle}"/>
+                        <TextBlock Text="Startup behavior, Focusrite Control 2 background handling, and theme."
+                                   Style="{StaticResource SectionSubtitle}"/>
+
+                        <Border Style="{StaticResource SettingCard}">
+                            <StackPanel>
+                                <CheckBox x:Name="StartWithWindowsBox" Content="Start tray application with Windows" Margin="0,2"/>
+                                <Border Height="1" Background="{DynamicResource DividerBrush}" Margin="0,11"/>
+                                <CheckBox x:Name="AutoStartFc2Box" Content="Auto-launch Focusrite Control 2 when missing" Margin="0,2"/>
+                                <Border Height="1" Background="{DynamicResource DividerBrush}" Margin="0,11"/>
+                                <CheckBox x:Name="HideFc2BgBox" Content="Hide Focusrite Control 2 to background (off taskbar)" Margin="0,2"/>
+                                <Border Height="1" Background="{DynamicResource DividerBrush}" Margin="0,11"/>
+                                <CheckBox x:Name="NotificationsBox" Content="Show connection &amp; error notifications" Margin="0,2"/>
+                            </StackPanel>
+                        </Border>
+
+                        <Border Style="{StaticResource SettingCard}">
+                            <Grid>
+                                <Grid.ColumnDefinitions>
+                                    <ColumnDefinition Width="*"/>
+                                    <ColumnDefinition Width="170"/>
+                                </Grid.ColumnDefinitions>
+                                <StackPanel VerticalAlignment="Center">
+                                    <TextBlock Text="App Theme" FontSize="13" FontWeight="SemiBold"/>
+                                    <TextBlock Text="Follow Windows or force Light / Dark mode"
+                                               Foreground="{DynamicResource SecondaryText}" FontSize="11.5" Margin="0,2,0,0"/>
+                                </StackPanel>
+                                <ComboBox x:Name="ThemeCombo" Grid.Column="1" VerticalAlignment="Center">
+                                    <ComboBoxItem Content="System"/>
+                                    <ComboBoxItem Content="Dark"/>
+                                    <ComboBoxItem Content="Light"/>
+                                </ComboBox>
+                            </Grid>
+                        </Border>
+                    </StackPanel>
+
+                    <!-- MONITOR PROFILES -->
+                    <StackPanel x:Name="PanelProfiles" Visibility="Collapsed">
+                        <TextBlock Text="Monitor Profiles" Style="{StaticResource SectionTitle}"/>
+                        <TextBlock Text="Customize display names for MAIN (Position 0) and ALT (Position 1) speaker groups."
+                                   Style="{StaticResource SectionSubtitle}"/>
+
+                        <Border Style="{StaticResource SettingCard}">
+                            <StackPanel>
+                                <TextBlock Text="MAIN Profile Name (Position 0 — ALT Off)" Style="{StaticResource FieldLabel}"/>
+                                <TextBox x:Name="MainProfileNameBox" Margin="0,0,0,14"/>
+
+                                <TextBlock Text="ALT Profile Name (Position 1 — ALT On)" Style="{StaticResource FieldLabel}"/>
+                                <TextBox x:Name="AltProfileNameBox"/>
+                            </StackPanel>
+                        </Border>
+                    </StackPanel>
+
+                    <!-- INTEGRATIONS -->
+                    <StackPanel x:Name="PanelIntegrations" Visibility="Collapsed">
+                        <TextBlock Text="Integrations" Style="{StaticResource SectionTitle}"/>
+                        <TextBlock Text="Local REST API and optional MQTT + Home Assistant / HomeKit Bridge."
+                                   Style="{StaticResource SectionSubtitle}"/>
+
+                        <Border Style="{StaticResource SettingCard}">
+                            <StackPanel>
+                                <TextBlock Text="REST API v1" FontSize="13.5" FontWeight="SemiBold" Margin="0,0,0,10"/>
+                                <CheckBox x:Name="ApiEnabledBox" Content="Enable local REST API" Margin="0,0,0,12"/>
+                                <Grid Margin="0,0,0,10">
+                                    <Grid.ColumnDefinitions>
+                                        <ColumnDefinition Width="2*"/>
+                                        <ColumnDefinition Width="12"/>
+                                        <ColumnDefinition Width="*"/>
+                                    </Grid.ColumnDefinitions>
+                                    <StackPanel>
+                                        <TextBlock Text="Bind Host (127.0.0.1 for local-only)" Style="{StaticResource FieldLabel}"/>
+                                        <TextBox x:Name="ApiHostBox"/>
+                                    </StackPanel>
+                                    <StackPanel Grid.Column="2">
+                                        <TextBlock Text="Port" Style="{StaticResource FieldLabel}"/>
+                                        <TextBox x:Name="ApiPortBox"/>
+                                    </StackPanel>
+                                </Grid>
+                                <TextBlock Text="Bearer Access Token (required ≥ 32 chars for LAN bind)" Style="{StaticResource FieldLabel}"/>
+                                <TextBox x:Name="ApiTokenBox"/>
+                            </StackPanel>
+                        </Border>
+
+                        <Border Style="{StaticResource SettingCard}">
+                            <StackPanel>
+                                <TextBlock Text="MQTT &amp; Home Assistant" FontSize="13.5" FontWeight="SemiBold" Margin="0,0,0,10"/>
+                                <CheckBox x:Name="MqttEnabledBox" Content="Enable MQTT bridge" Margin="0,0,0,8"/>
+                                <CheckBox x:Name="MqttTlsBox" Content="Use TLS (mqtts://)" Margin="0,0,0,8"/>
+                                <CheckBox x:Name="MqttDiscoveryBox" Content="Home Assistant MQTT Discovery (Siri / HomeKit ready)" Margin="0,0,0,12"/>
+
+                                <Grid Margin="0,0,0,10">
+                                    <Grid.ColumnDefinitions>
+                                        <ColumnDefinition Width="2*"/>
+                                        <ColumnDefinition Width="12"/>
+                                        <ColumnDefinition Width="*"/>
+                                    </Grid.ColumnDefinitions>
+                                    <StackPanel>
+                                        <TextBlock Text="Broker Host" Style="{StaticResource FieldLabel}"/>
+                                        <TextBox x:Name="MqttHostBox"/>
+                                    </StackPanel>
+                                    <StackPanel Grid.Column="2">
+                                        <TextBlock Text="Port" Style="{StaticResource FieldLabel}"/>
+                                        <TextBox x:Name="MqttPortBox"/>
+                                    </StackPanel>
+                                </Grid>
+
+                                <Grid Margin="0,0,0,10">
+                                    <Grid.ColumnDefinitions>
+                                        <ColumnDefinition Width="*"/>
+                                        <ColumnDefinition Width="12"/>
+                                        <ColumnDefinition Width="*"/>
+                                    </Grid.ColumnDefinitions>
+                                    <StackPanel>
+                                        <TextBlock Text="Username (optional)" Style="{StaticResource FieldLabel}"/>
+                                        <TextBox x:Name="MqttUserBox"/>
+                                    </StackPanel>
+                                    <StackPanel Grid.Column="2">
+                                        <TextBlock Text="Password (optional)" Style="{StaticResource FieldLabel}"/>
+                                        <TextBox x:Name="MqttPassBox"/>
+                                    </StackPanel>
+                                </Grid>
+
+                                <Grid Margin="0,0,0,14">
+                                    <Grid.ColumnDefinitions>
+                                        <ColumnDefinition Width="*"/>
+                                        <ColumnDefinition Width="12"/>
+                                        <ColumnDefinition Width="*"/>
+                                    </Grid.ColumnDefinitions>
+                                    <StackPanel>
+                                        <TextBlock Text="Base Topic" Style="{StaticResource FieldLabel}"/>
+                                        <TextBox x:Name="MqttBaseTopicBox"/>
+                                    </StackPanel>
+                                    <StackPanel Grid.Column="2">
+                                        <TextBlock Text="Discovery Prefix" Style="{StaticResource FieldLabel}"/>
+                                        <TextBox x:Name="MqttPrefixBox"/>
+                                    </StackPanel>
+                                </Grid>
+
+                                <StackPanel Orientation="Horizontal">
+                                    <Button Content="Test MQTT Connection" Style="{StaticResource PillButton}" Click="TestMqttBtn_Click"/>
+                                    <TextBlock x:Name="MqttStatusLabel" VerticalAlignment="Center" Margin="12,0,0,0"
+                                               Foreground="{DynamicResource SecondaryText}" FontSize="12"/>
+                                </StackPanel>
+                            </StackPanel>
+                        </Border>
+                    </StackPanel>
+
+                    <!-- DEVICE -->
+                    <StackPanel x:Name="PanelDevice" Visibility="Collapsed">
+                        <TextBlock Text="Device &amp; Diagnostics" Style="{StaticResource SectionTitle}"/>
+                        <TextBlock Text="Live Scarlett connection details, server identity pinning, and capability discovery."
+                                   Style="{StaticResource SectionSubtitle}"/>
+
+                        <Border x:Name="PendingKeyBanner" Visibility="Collapsed" Background="{DynamicResource AccentSoftBrush}"
+                                BorderBrush="{DynamicResource AccentBrush}" BorderThickness="1" CornerRadius="10" Padding="14" Margin="0,0,0,12">
+                            <StackPanel>
+                                <TextBlock Text="Focusrite Control 2 Server Identity Changed" FontWeight="Bold" FontSize="13"/>
+                                <TextBlock x:Name="PendingKeyText" FontFamily="Consolas" FontSize="11" TextWrapping="Wrap" Margin="0,6,0,10"/>
+                                <Button Content="Authorize New Server Public Key" Style="{StaticResource AccentPillButton}"
+                                        HorizontalAlignment="Left" Click="AuthorizeKeyBtn_Click"/>
+                            </StackPanel>
+                        </Border>
+
+                        <Border Style="{StaticResource SettingCard}">
+                            <TextBlock x:Name="DeviceDiagText" Text="Loading device diagnostics..."
+                                       Foreground="{DynamicResource PrimaryText}" FontFamily="Consolas" FontSize="12"
+                                       LineHeight="20" TextWrapping="Wrap"/>
+                        </Border>
+
+                        <WrapPanel>
+                            <Button Content="Rediscover Capabilities" Style="{StaticResource PillButton}" Margin="0,0,8,8" Click="RediscoverBtn_Click"/>
+                            <Button Content="Force Reconnect" Style="{StaticResource PillButton}" Margin="0,0,8,8" Click="ReconnectBtn_Click"/>
+                            <Button Content="Open Focusrite Control 2" Style="{StaticResource PillButton}" Margin="0,0,8,8" Click="OpenFc2Btn_Click"/>
+                        </WrapPanel>
+                    </StackPanel>
+
+                    <!-- SHORTCUTS -->
+                    <StackPanel x:Name="PanelShortcuts" Visibility="Collapsed">
+                        <TextBlock Text="Global Shortcuts" Style="{StaticResource SectionTitle}"/>
+                        <TextBlock Text="System-wide hotkeys (e.g. Ctrl+Alt+Up). Leave empty to disable a shortcut."
+                                   Style="{StaticResource SectionSubtitle}"/>
+
+                        <Border Style="{StaticResource SettingCard}">
+                            <StackPanel>
+                                <TextBlock Text="Volume Up" Style="{StaticResource FieldLabel}"/>
+                                <TextBox x:Name="ShortcutVolUpBox" Margin="0,0,0,10"/>
+
+                                <TextBlock Text="Volume Down" Style="{StaticResource FieldLabel}"/>
+                                <TextBox x:Name="ShortcutVolDownBox" Margin="0,0,0,10"/>
+
+                                <TextBlock Text="Toggle Mute" Style="{StaticResource FieldLabel}"/>
+                                <TextBox x:Name="ShortcutMuteBox" Margin="0,0,0,10"/>
+
+                                <TextBlock Text="Toggle Dim" Style="{StaticResource FieldLabel}"/>
+                                <TextBox x:Name="ShortcutDimBox" Margin="0,0,0,10"/>
+
+                                <TextBlock Text="Toggle ALT Monitor Group" Style="{StaticResource FieldLabel}"/>
+                                <TextBox x:Name="ShortcutAltBox" Margin="0,0,0,12"/>
+
+                                <TextBlock Text="Volume Step (dB)" Style="{StaticResource FieldLabel}"/>
+                                <TextBox x:Name="VolumeStepBox" Width="110" HorizontalAlignment="Left"/>
+                            </StackPanel>
+                        </Border>
+                    </StackPanel>
+
+                    <!-- ADVANCED -->
+                    <StackPanel x:Name="PanelAdvanced" Visibility="Collapsed">
+                        <TextBlock Text="Advanced" Style="{StaticResource SectionTitle}"/>
+                        <TextBlock Text="Polling intervals, exponential backoff limits, logging, and service control."
+                                   Style="{StaticResource SectionSubtitle}"/>
+
+                        <Border Style="{StaticResource SettingCard}">
+                            <StackPanel>
+                                <Grid Margin="0,0,0,12">
+                                    <Grid.ColumnDefinitions>
+                                        <ColumnDefinition Width="*"/>
+                                        <ColumnDefinition Width="12"/>
+                                        <ColumnDefinition Width="*"/>
+                                    </Grid.ColumnDefinitions>
+                                    <StackPanel>
+                                        <TextBlock Text="State Poll Interval (ms)" Style="{StaticResource FieldLabel}"/>
+                                        <TextBox x:Name="StatePollBox"/>
+                                    </StackPanel>
+                                    <StackPanel Grid.Column="2">
+                                        <TextBlock Text="Meter Poll Interval (ms, 0=off)" Style="{StaticResource FieldLabel}"/>
+                                        <TextBox x:Name="MeterPollBox"/>
+                                    </StackPanel>
+                                </Grid>
+
+                                <Grid Margin="0,0,0,12">
+                                    <Grid.ColumnDefinitions>
+                                        <ColumnDefinition Width="*"/>
+                                        <ColumnDefinition Width="12"/>
+                                        <ColumnDefinition Width="*"/>
+                                    </Grid.ColumnDefinitions>
+                                    <StackPanel>
+                                        <TextBlock Text="Initial Reconnect Delay (ms)" Style="{StaticResource FieldLabel}"/>
+                                        <TextBox x:Name="ReconnectInitBox"/>
+                                    </StackPanel>
+                                    <StackPanel Grid.Column="2">
+                                        <TextBlock Text="Max Reconnect Delay (ms)" Style="{StaticResource FieldLabel}"/>
+                                        <TextBox x:Name="ReconnectMaxBox"/>
+                                    </StackPanel>
+                                </Grid>
+
+                                <TextBlock Text="Log Level" Style="{StaticResource FieldLabel}"/>
+                                <ComboBox x:Name="LogLevelCombo" Width="180" HorizontalAlignment="Left">
+                                    <ComboBoxItem Content="debug"/>
+                                    <ComboBoxItem Content="info"/>
+                                    <ComboBoxItem Content="warn"/>
+                                    <ComboBoxItem Content="error"/>
+                                </ComboBox>
+                            </StackPanel>
+                        </Border>
+
+                        <WrapPanel>
+                            <Button Content="Open Logs Folder" Style="{StaticResource PillButton}" Margin="0,0,8,8" Click="OpenLogsBtn_Click"/>
+                            <Button Content="Restart Background Service" Style="{StaticResource PillButton}" Margin="0,0,8,8" Click="RestartServiceBtn_Click"/>
+                        </WrapPanel>
+                    </StackPanel>
+                </Grid>
+            </ScrollViewer>
+
+            <!-- Docked Footer Bar -->
+            <Border Grid.Row="1" Background="{DynamicResource SidebarBg}"
+                    BorderBrush="{DynamicResource DividerBrush}" BorderThickness="0,1,0,0" Padding="20,12">
+                <Grid>
+                    <TextBlock x:Name="SaveFeedbackText" VerticalAlignment="Center"
+                               Foreground="{DynamicResource SecondaryText}" FontSize="12"/>
+                    <StackPanel Orientation="Horizontal" HorizontalAlignment="Right">
+                        <Button Content="Close" Style="{StaticResource PillButton}" Margin="0,0,8,0" Click="CloseBtn_Click"/>
+                        <Button Content="Save Changes" Style="{StaticResource AccentPillButton}" Click="SaveBtn_Click"/>
+                    </StackPanel>
+                </Grid>
+            </Border>
+        </Grid>
+    </Grid>
+</Window>
