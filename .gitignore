@@ -1,0 +1,13 @@
+node_modules/
+*.log
+logs/
+.env
+.env.*
+client-key.json
+config.local.json
+ipc-secret.json
+agent/tray-app/bin/
+agent/tray-app/obj/
+dist/
+coverage/
+*.tmp

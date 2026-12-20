@@ -1,0 +1,33 @@
+{
+  "name": "focusrite-control-service",
+  "version": "1.0.0",
+  "description": "Standalone Windows background service and native tray companion for Focusrite Scarlett 18i20 4th Gen via Focusrite Control 2 AES70",
+  "type": "module",
+  "private": true,
+  "engines": {
+    "node": ">=20"
+  },
+  "bin": {
+    "focusrite-service": "./src/index.js"
+  },
+  "scripts": {
+    "start": "node src/index.js run",
+    "status": "node src/index.js status",
+    "discover": "node src/index.js discover",
+    "pair": "node src/index.js pair",
+    "test": "node --test test/*.test.js",
+    "test:live": "node test/live-hardware.mjs",
+    "build:tray": "powershell -NoProfile -ExecutionPolicy Bypass -File scripts/build-tray.ps1"
+  },
+  "dependencies": {
+    "aes70": "^2.0.19",
+    "libsodium-wrappers": "^0.8.4",
+    "ws": "^8.22.0"
+  },
+  "optionalDependencies": {
+    "mqtt": "^5.10.14",
+    "jsqr": "^1.4.0",
+    "pngjs": "^7.0.0"
+  },
+  "license": "MIT"
+}
