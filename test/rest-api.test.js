@@ -58,8 +58,8 @@ function createMockService(configOverrides = {}) {
     getStateResponse: () => ({ connected: true, ...stateManager.getMonitorAltState(), monitor: stateManager.getSnapshot().monitor }),
     setMonitorAlt: (v) => stateManager.setMonitorAlt(v),
     toggleMonitorAlt: () => stateManager.toggleMonitorAlt(),
-    setMonitorGain: (v) => stateManager.setMonitorGain(v),
-    adjustMonitorGain: (d) => stateManager.adjustMonitorGain(d),
+    setMonitorGain: (v, opts) => stateManager.setMonitorGain(v, opts),
+    adjustMonitorGain: (d, opts) => stateManager.adjustMonitorGain(d, opts),
     setMonitorMute: (v) => stateManager.setMonitorMute(v),
     toggleMonitorMute: () => stateManager.toggleMonitorMute(),
     setMonitorDim: (v) => stateManager.setMonitorDim(v),
@@ -69,7 +69,11 @@ function createMockService(configOverrides = {}) {
       stateManager.setMonitorProfiles(profiles);
       return profiles;
     },
-    updateConfig: async (patch) => { config = deepMerge(config, patch); return config; },
+    updateConfig: async (patch) => {
+      config = deepMerge(config, patch);
+      if (patch.safety) stateManager.setSafetyConfig(config.safety);
+      return config;
+    },
     getDiagnostics: () => ({ ok: true }),
     triggerReconnect: () => {},
     rediscoverCapabilities: async () => {},
@@ -135,6 +139,21 @@ test('REST API serves health, device, state, monitor ALT, profiles, gain, mute, 
       body: JSON.stringify({ muted: true }),
     })).json();
     assert.equal(muteRes.mute, true);
+
+    // Volume safety limits endpoint & enforcement
+    const setLim = await fetch(`${base}/api/v1/monitor/limits`, {
+      method: 'PUT',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ enabled: true, maxMonitorGainDb: -15, applyToApi: true, behavior: 'reject' }),
+    });
+    assert.equal(setLim.status, 200);
+    const blockedGain = await fetch(`${base}/api/v1/monitor/gain`, {
+      method: 'PUT',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ gain: -5 }),
+    });
+    assert.equal(blockedGain.status, 400);
+    assert.equal((await blockedGain.json()).code, 'VOLUME_LIMIT_EXCEEDED');
 
     // 48V safety check returns 409 Conflict without confirmation
     const phantomBlocked = await fetch(`${base}/api/v1/inputs/1`, {

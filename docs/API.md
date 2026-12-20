@@ -29,6 +29,8 @@ Default base URL: `http://127.0.0.1:41780`
     "alt": { "position": 1, "name": "Desktop 2.0" }
   }
   ```
+- `GET /api/v1/monitor/limits` — Returns configured volume safety limits (`enabled`, `maxMonitorGainDb`, `maxHeadphoneGainDb`, `maxOutputGainDb`, `applyToApi`, `applyToMqtt`, `applyToTray`, `behavior`).
+- `PUT /api/v1/monitor/limits` — Update volume safety limits (e.g., `{ "enabled": true, "maxMonitorGainDb": -10, "behavior": "reject" }`). Requests exceeding the limit return HTTP `400` (`VOLUME_LIMIT_EXCEEDED`) in `reject` mode or cap softly in `clamp` mode.
 - `PUT /api/v1/monitor/gain` — Body: `{ "gain": -24 }` or `{ "delta": 2 }`.
 - `PUT /api/v1/monitor/mute` — Body: `{ "muted": true }`.
 - `POST /api/v1/monitor/mute/toggle`

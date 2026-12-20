@@ -33,7 +33,7 @@
                 <StackPanel>
                     <RadioButton x:Name="NavGeneral" Content="⚙   General" Style="{StaticResource NavTabButton}"
                                  IsChecked="True" Checked="Nav_Checked"/>
-                    <RadioButton x:Name="NavProfiles" Content="◎   Monitor Profiles" Style="{StaticResource NavTabButton}"
+                    <RadioButton x:Name="NavProfiles" Content="◎   Monitor &amp; Limits" Style="{StaticResource NavTabButton}"
                                  Checked="Nav_Checked"/>
                     <RadioButton x:Name="NavIntegrations" Content="⇄   Integrations" Style="{StaticResource NavTabButton}"
                                  Checked="Nav_Checked"/>
@@ -95,19 +95,70 @@
                         </Border>
                     </StackPanel>
 
-                    <!-- MONITOR PROFILES -->
+                    <!-- MONITOR PROFILES & SAFETY LIMITS -->
                     <StackPanel x:Name="PanelProfiles" Visibility="Collapsed">
-                        <TextBlock Text="Monitor Profiles" Style="{StaticResource SectionTitle}"/>
-                        <TextBlock Text="Customize display names for MAIN (Position 0) and ALT (Position 1) speaker groups."
+                        <TextBlock Text="Monitor Profiles &amp; Volume Limits" Style="{StaticResource SectionTitle}"/>
+                        <TextBlock Text="Customize MAIN/ALT speaker labels and protect speakers &amp; headphones against accidental loud commands."
                                    Style="{StaticResource SectionSubtitle}"/>
 
                         <Border Style="{StaticResource SettingCard}">
                             <StackPanel>
+                                <TextBlock Text="Speaker Profile Labels" FontSize="13.5" FontWeight="SemiBold" Margin="0,0,0,10"/>
                                 <TextBlock Text="MAIN Profile Name (Position 0 — ALT Off)" Style="{StaticResource FieldLabel}"/>
-                                <TextBox x:Name="MainProfileNameBox" Margin="0,0,0,14"/>
+                                <TextBox x:Name="MainProfileNameBox" Margin="0,0,0,12"/>
 
                                 <TextBlock Text="ALT Profile Name (Position 1 — ALT On)" Style="{StaticResource FieldLabel}"/>
                                 <TextBox x:Name="AltProfileNameBox"/>
+                            </StackPanel>
+                        </Border>
+
+                        <Border Style="{StaticResource SettingCard}">
+                            <StackPanel>
+                                <TextBlock Text="Volume Safety Limits" FontSize="13.5" FontWeight="SemiBold" Margin="0,0,0,8"/>
+                                <CheckBox x:Name="SafetyEnabledBox" Content="Enable maximum volume protection" Margin="0,0,0,12"/>
+
+                                <Grid Margin="0,0,0,12">
+                                    <Grid.ColumnDefinitions>
+                                        <ColumnDefinition Width="*"/>
+                                        <ColumnDefinition Width="10"/>
+                                        <ColumnDefinition Width="*"/>
+                                        <ColumnDefinition Width="10"/>
+                                        <ColumnDefinition Width="*"/>
+                                    </Grid.ColumnDefinitions>
+                                    <StackPanel Grid.Column="0">
+                                        <TextBlock Text="Max Monitor (dB)" Style="{StaticResource FieldLabel}"/>
+                                        <TextBox x:Name="SafetyMaxMonitorBox"/>
+                                    </StackPanel>
+                                    <StackPanel Grid.Column="2">
+                                        <TextBlock Text="Max Headphones (dB)" Style="{StaticResource FieldLabel}"/>
+                                        <TextBox x:Name="SafetyMaxHpBox"/>
+                                    </StackPanel>
+                                    <StackPanel Grid.Column="4">
+                                        <TextBlock Text="Max Line Out (dB)" Style="{StaticResource FieldLabel}"/>
+                                        <TextBox x:Name="SafetyMaxOutputBox"/>
+                                    </StackPanel>
+                                </Grid>
+
+                                <Grid Margin="0,0,0,12">
+                                    <Grid.ColumnDefinitions>
+                                        <ColumnDefinition Width="*"/>
+                                        <ColumnDefinition Width="160"/>
+                                    </Grid.ColumnDefinitions>
+                                    <StackPanel VerticalAlignment="Center">
+                                        <TextBlock Text="When limit is exceeded" FontSize="12.5" FontWeight="Medium"/>
+                                        <TextBlock Text="Reject blocks the request; Clamp caps it at the limit"
+                                                   Foreground="{DynamicResource SecondaryText}" FontSize="11"/>
+                                    </StackPanel>
+                                    <ComboBox x:Name="SafetyBehaviorCombo" Grid.Column="1" VerticalAlignment="Center">
+                                        <ComboBoxItem Content="Reject"/>
+                                        <ComboBoxItem Content="Clamp"/>
+                                    </ComboBox>
+                                </Grid>
+
+                                <Border Height="1" Background="{DynamicResource DividerBrush}" Margin="0,2,0,10"/>
+                                <CheckBox x:Name="SafetyApplyApiBox" Content="Enforce on REST API requests" Margin="0,2"/>
+                                <CheckBox x:Name="SafetyApplyMqttBox" Content="Enforce on MQTT / Home Assistant (also caps HA slider)" Margin="0,6,0,2"/>
+                                <CheckBox x:Name="SafetyApplyTrayBox" Content="Enforce on Tray UI &amp; Global Shortcuts" Margin="0,6,0,2"/>
                             </StackPanel>
                         </Border>
                     </StackPanel>

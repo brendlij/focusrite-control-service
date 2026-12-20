@@ -20,10 +20,16 @@ export function buildHomeAssistantDiscoveryPayloads({
   baseTopic = 'focusrite/scarlett',
   deviceInfo = {},
   gainRange = { min: -127, max: 0 },
+  safetyConfig = null,
 } = {}) {
   const topics = buildMqttTopics(baseTopic);
   const serial = (deviceInfo.serialNumber || 'scarlett_default').toLowerCase().replace(/[^a-z0-9_-]/g, '_');
   const nodeId = `focusrite_${serial}`;
+  const hwMin = gainRange.min ?? -127;
+  const hwMax = gainRange.max ?? 0;
+  const effectiveMax = (safetyConfig?.enabled && safetyConfig?.applyToMqtt !== false && Number.isFinite(Number(safetyConfig.maxMonitorGainDb)))
+    ? Math.max(hwMin, Math.min(hwMax, Number(safetyConfig.maxMonitorGainDb)))
+    : hwMax;
   const device = {
     identifiers: [nodeId],
     name: deviceInfo.productName || 'Focusrite Scarlett',
@@ -72,8 +78,8 @@ export function buildHomeAssistantDiscoveryPayloads({
         state_topic: topics.volumeState,
         command_topic: topics.volumeSet,
         availability_topic: topics.availability,
-        min: gainRange.min ?? -127,
-        max: gainRange.max ?? 0,
+        min: hwMin,
+        max: effectiveMax,
         step: 1,
         unit_of_measurement: 'dB',
         mode: 'slider',
@@ -127,8 +133,9 @@ export function parseBooleanCommand(raw) {
 }
 
 export class MqttBridge {
-  constructor({ config, handlers, logger = null, mqttConnectFn = null } = {}) {
+  constructor({ config, safetyConfig = null, handlers, logger = null, mqttConnectFn = null } = {}) {
     this.config = config;
+    this.safetyConfig = safetyConfig;
     this.handlers = handlers;
     this.logger = logger;
     this.mqttConnectFn = mqttConnectFn;
@@ -137,6 +144,10 @@ export class MqttBridge {
     this.lastError = null;
     this.discoveryPublished = false;
     this.topics = buildMqttTopics(config.baseTopic);
+  }
+
+  setSafetyConfig(safetyConfig) {
+    this.safetyConfig = safetyConfig;
   }
 
   getStatus() {
@@ -250,6 +261,7 @@ export class MqttBridge {
       baseTopic: this.topics.base,
       deviceInfo: snapshot?.device || {},
       gainRange: snapshot?.monitor?.gainRange || { min: -127, max: 0 },
+      safetyConfig: this.safetyConfig,
     });
     for (const item of payloads) {
       this.#publish(item.topic, JSON.stringify(item.payload), { retain: true });

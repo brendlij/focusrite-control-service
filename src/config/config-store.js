@@ -25,6 +25,16 @@ export const DEFAULT_CONFIG = Object.freeze({
       name: 'ALT',
     },
   },
+  safety: {
+    enabled: true,
+    maxMonitorGainDb: -10,
+    maxHeadphoneGainDb: -10,
+    maxOutputGainDb: 0,
+    applyToApi: true,
+    applyToMqtt: true,
+    applyToTray: true,
+    behavior: 'reject',
+  },
   polling: {
     stateIntervalMs: 5000,
     meterIntervalMs: 0,
@@ -152,6 +162,19 @@ export function validateConfig(config) {
   for (const [k, p] of [['main', main], ['alt', alt]]) {
     if (typeof p.name !== 'string' || !p.name.trim() || p.name.trim().length > 64) {
       throw new Error(`monitorProfiles.${k}.name must be a non-empty string (max 64 chars).`);
+    }
+  }
+
+  // Volume safety limits
+  if (config.safety) {
+    for (const field of ['maxMonitorGainDb', 'maxHeadphoneGainDb', 'maxOutputGainDb']) {
+      const v = Number(config.safety[field]);
+      if (!Number.isFinite(v) || v < -127 || v > 0) {
+        throw new Error(`safety.${field} must be a number between -127 and 0 dB.`);
+      }
+    }
+    if (!['reject', 'clamp'].includes(config.safety.behavior)) {
+      throw new Error('safety.behavior must be "reject" or "clamp".');
     }
   }
 

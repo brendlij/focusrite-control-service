@@ -49,6 +49,15 @@ public partial class SettingsWindow : Window
             MainProfileNameBox.Text = cfg.MonitorProfiles?.Main?.Name ?? "Main";
             AltProfileNameBox.Text = cfg.MonitorProfiles?.Alt?.Name ?? "ALT";
 
+            SafetyEnabledBox.IsChecked = cfg.Safety?.Enabled ?? true;
+            SafetyMaxMonitorBox.Text = (cfg.Safety?.MaxMonitorGainDb ?? -10).ToString();
+            SafetyMaxHpBox.Text = (cfg.Safety?.MaxHeadphoneGainDb ?? -10).ToString();
+            SafetyMaxOutputBox.Text = (cfg.Safety?.MaxOutputGainDb ?? 0).ToString();
+            SelectCombo(SafetyBehaviorCombo, cfg.Safety?.Behavior ?? "reject");
+            SafetyApplyApiBox.IsChecked = cfg.Safety?.ApplyToApi ?? true;
+            SafetyApplyMqttBox.IsChecked = cfg.Safety?.ApplyToMqtt ?? true;
+            SafetyApplyTrayBox.IsChecked = cfg.Safety?.ApplyToTray ?? true;
+
             ApiEnabledBox.IsChecked = cfg.Api?.Enabled ?? true;
             ApiHostBox.Text = cfg.Api?.Host ?? "127.0.0.1";
             ApiPortBox.Text = (cfg.Api?.Port ?? 41780).ToString();
@@ -152,6 +161,17 @@ public partial class SettingsWindow : Window
             {
                 main = new { position = 0, name = MainProfileNameBox.Text.Trim() },
                 alt = new { position = 1, name = AltProfileNameBox.Text.Trim() },
+            },
+            safety = new
+            {
+                enabled = SafetyEnabledBox.IsChecked == true,
+                maxMonitorGainDb = double.TryParse(SafetyMaxMonitorBox.Text, out double sm) ? sm : -10,
+                maxHeadphoneGainDb = double.TryParse(SafetyMaxHpBox.Text, out double shp) ? shp : -10,
+                maxOutputGainDb = double.TryParse(SafetyMaxOutputBox.Text, out double so) ? so : 0,
+                applyToApi = SafetyApplyApiBox.IsChecked == true,
+                applyToMqtt = SafetyApplyMqttBox.IsChecked == true,
+                applyToTray = SafetyApplyTrayBox.IsChecked == true,
+                behavior = ((SafetyBehaviorCombo.SelectedItem as ComboBoxItem)?.Content?.ToString() ?? "reject").ToLowerInvariant(),
             },
             api = new
             {

@@ -97,6 +97,7 @@ export class FocusriteControlService extends EventEmitter {
 
     this.stateManager = new DeviceStateManager({
       monitorProfiles: config.monitorProfiles,
+      safetyConfig: config.safety,
       logger: this.logger,
     });
 
@@ -171,13 +172,14 @@ export class FocusriteControlService extends EventEmitter {
     await this.mqttBridge?.stop();
     this.mqttBridge = new MqttBridge({
       config: config.mqtt,
+      safetyConfig: config.safety,
       logger: this.logger,
       mqttConnectFn: this.dependencies.mqttConnectFn,
       handlers: {
         getSnapshot: () => this.stateManager?.getSnapshot(),
         setMonitorAlt: (v) => this.setMonitorAlt(v),
         toggleMonitorAlt: () => this.toggleMonitorAlt(),
-        setMonitorGain: (v) => this.setMonitorGain(v),
+        setMonitorGain: (v) => this.setMonitorGain(v, { source: 'mqtt' }),
         setMonitorMute: (v) => this.setMonitorMute(v),
         toggleMonitorMute: () => this.toggleMonitorMute(),
         setMonitorDim: (v) => this.setMonitorDim(v),
@@ -522,12 +524,12 @@ export class FocusriteControlService extends EventEmitter {
     return this.stateManager.toggleMonitorAlt();
   }
 
-  async setMonitorGain(valueDb) {
-    return this.stateManager.setMonitorGain(valueDb);
+  async setMonitorGain(valueDb, options = {}) {
+    return this.stateManager.setMonitorGain(valueDb, options);
   }
 
-  async adjustMonitorGain(deltaDb) {
-    return this.stateManager.adjustMonitorGain(deltaDb);
+  async adjustMonitorGain(deltaDb, options = {}) {
+    return this.stateManager.adjustMonitorGain(deltaDb, options);
   }
 
   async setMonitorMute(muted) {
@@ -546,8 +548,8 @@ export class FocusriteControlService extends EventEmitter {
     return this.stateManager.toggleMonitorDim();
   }
 
-  async setHeadphoneGain(id, valueDb) {
-    return this.stateManager.setHeadphoneGain(id, valueDb);
+  async setHeadphoneGain(id, valueDb, options = {}) {
+    return this.stateManager.setHeadphoneGain(id, valueDb, options);
   }
 
   async updateMonitorProfiles(monitorProfiles) {
@@ -563,9 +565,13 @@ export class FocusriteControlService extends EventEmitter {
 
     this.logger?.setLevel(updated.logging.level);
     this.stateManager?.setMonitorProfiles(updated.monitorProfiles);
+    this.stateManager?.setSafetyConfig(updated.safety);
 
     if (JSON.stringify(previous.mqtt) !== JSON.stringify(updated.mqtt)) {
       await this.#startMqtt(updated);
+    } else if (JSON.stringify(previous.safety) !== JSON.stringify(updated.safety)) {
+      this.mqttBridge?.setSafetyConfig(updated.safety);
+      this.mqttBridge?.publishState(this.stateManager.getSnapshot(), { includeDiscovery: true });
     }
 
     if (previous.api.enabled !== updated.api.enabled || previous.api.host !== updated.api.host || previous.api.port !== updated.api.port) {
@@ -586,16 +592,16 @@ export class FocusriteControlService extends EventEmitter {
     switch (action) {
       case 'monitor.alt.set': return this.setMonitorAlt(Boolean(payload.enabled));
       case 'monitor.alt.toggle': return this.toggleMonitorAlt();
-      case 'monitor.gain.set': return this.setMonitorGain(Number(payload.gain));
-      case 'monitor.gain.adjust': return this.adjustMonitorGain(Number(payload.delta));
+      case 'monitor.gain.set': return this.setMonitorGain(Number(payload.gain), { source: 'tray' });
+      case 'monitor.gain.adjust': return this.adjustMonitorGain(Number(payload.delta), { source: 'tray' });
       case 'monitor.mute.set': return this.setMonitorMute(Boolean(payload.muted));
       case 'monitor.mute.toggle': return this.toggleMonitorMute();
       case 'monitor.dim.set': return this.setMonitorDim(Boolean(payload.dim));
       case 'monitor.dim.toggle': return this.toggleMonitorDim();
-      case 'headphones.gain.set': return this.setHeadphoneGain(payload.id, Number(payload.gain));
+      case 'headphones.gain.set': return this.setHeadphoneGain(payload.id, Number(payload.gain), { source: 'tray' });
       case 'inputs.refresh': return this.stateManager.refreshInputs({ preampsOnly: !payload.all });
       case 'inputs.update': return this.stateManager.updateInput(payload.index, payload.changes || {}, { confirmPhantomPower: Boolean(payload.confirmPhantomPower) });
-      case 'outputs.gain.set': return this.stateManager.setOutputGain(payload.index, Number(payload.gain));
+      case 'outputs.gain.set': return this.stateManager.setOutputGain(payload.index, Number(payload.gain), { source: 'tray' });
       case 'mixes.update': return this.stateManager.updateMix(payload.index, payload.changes || {});
       case 'profiles.update': return this.updateMonitorProfiles(payload.monitorProfiles || payload);
       case 'config.update': return redactConfig(await this.updateConfig(payload));

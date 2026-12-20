@@ -85,15 +85,24 @@ public partial class QuickControlPopup : Window
             MainProfileBtn.Style = (Style)FindResource(isAlt ? "PillButton" : "AccentPillButton");
             AltProfileBtn.Style = (Style)FindResource(isAlt ? "AccentPillButton" : "PillButton");
 
+            var safety = overview.Config?.Safety;
+            bool trayLimitActive = safety?.Enabled == true && safety.ApplyToTray;
+
             if (mon.GainRange != null)
             {
                 MasterVolSlider.Minimum = mon.GainRange.Min;
-                MasterVolSlider.Maximum = mon.GainRange.Max;
+                double effectiveMax = trayLimitActive
+                    ? Math.Min(mon.GainRange.Max, safety!.MaxMonitorGainDb)
+                    : mon.GainRange.Max;
+                // Keep slider able to show & lower current value if hardware is already louder
+                MasterVolSlider.Maximum = mon.Gain.HasValue ? Math.Max(effectiveMax, mon.Gain.Value) : effectiveMax;
             }
             if (mon.Gain.HasValue)
             {
                 MasterVolSlider.Value = mon.Gain.Value;
-                MasterVolText.Text = $"{mon.Gain.Value:0} dB";
+                MasterVolText.Text = trayLimitActive
+                    ? $"{mon.Gain.Value:0} dB (max {safety!.MaxMonitorGainDb:0})"
+                    : $"{mon.Gain.Value:0} dB";
             }
 
             MuteBtn.Style = (Style)FindResource(mon.Mute == true ? "AccentPillButton" : "PillButton");

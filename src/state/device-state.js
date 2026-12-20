@@ -85,11 +85,21 @@ export function createAes70Driver(session) {
 }
 
 export class DeviceStateManager extends EventEmitter {
-  constructor({ monitorProfiles, logger = null } = {}) {
+  constructor({ monitorProfiles, safetyConfig = null, logger = null } = {}) {
     super();
     this.monitorProfiles = monitorProfiles || {
       main: { position: 0, name: 'Main' },
       alt: { position: 1, name: 'ALT' },
+    };
+    this.safetyConfig = safetyConfig || {
+      enabled: false,
+      maxMonitorGainDb: 0,
+      maxHeadphoneGainDb: 0,
+      maxOutputGainDb: 0,
+      applyToApi: true,
+      applyToMqtt: true,
+      applyToTray: true,
+      behavior: 'reject',
     };
     this.logger = logger;
     this.driver = null;
@@ -98,6 +108,48 @@ export class DeviceStateManager extends EventEmitter {
     this.lastCommunicationAt = null;
 
     this.state = this.#createEmptyState();
+  }
+
+  setSafetyConfig(safetyConfig) {
+    if (!safetyConfig) return;
+    this.safetyConfig = structuredClone(safetyConfig);
+  }
+
+  #enforceGainLimit(requestedDb, { kind, source = 'internal', min, max, forceClamp = false }) {
+    const s = this.safetyConfig;
+    if (!s?.enabled) return { targetDb: requestedDb, clamped: false, limitDb: null };
+
+    const applies = (source === 'api' && s.applyToApi !== false)
+      || (source === 'mqtt' && s.applyToMqtt !== false)
+      || (source === 'tray' && s.applyToTray !== false);
+
+    if (!applies) return { targetDb: requestedDb, clamped: false, limitDb: null };
+
+    const limitField = kind === 'monitor'
+      ? 'maxMonitorGainDb'
+      : (kind === 'headphone' ? 'maxHeadphoneGainDb' : 'maxOutputGainDb');
+    const limitDb = Number(s[limitField]);
+    if (!Number.isFinite(limitDb)) return { targetDb: requestedDb, clamped: false, limitDb: null };
+
+    const effectiveMax = Math.max(min, Math.min(max, limitDb));
+    if (requestedDb <= effectiveMax) {
+      return { targetDb: requestedDb, clamped: false, limitDb: effectiveMax };
+    }
+
+    if (forceClamp || s.behavior === 'clamp') {
+      this.logger?.warn(`Clamped ${kind} gain to safety limit`, {
+        source,
+        requestedDb,
+        clampedToDb: effectiveMax,
+      });
+      return { targetDb: effectiveMax, clamped: true, limitDb: effectiveMax };
+    }
+
+    const err = new Error(`Requested ${kind} gain (${requestedDb} dB) exceeds configured safety limit (${effectiveMax} dB) for ${source}.`);
+    err.code = 'VOLUME_LIMIT_EXCEEDED';
+    err.statusCode = 400;
+    err.limitDb = effectiveMax;
+    throw err;
   }
 
   #createEmptyState() {
@@ -529,7 +581,7 @@ export class DeviceStateManager extends EventEmitter {
     return this.setMonitorAlt(current === 0);
   }
 
-  async setMonitorGain(valueDb) {
+  async setMonitorGain(valueDb, { source = 'internal', forceClamp = false } = {}) {
     this.#assertReady();
     const ctrl = this.capabilities.mainOutputs?.Gain;
     if (!ctrl) throw new Error('Monitor Gain control is not supported by this device.');
@@ -539,7 +591,14 @@ export class DeviceStateManager extends EventEmitter {
     if (!Number.isFinite(num) || num < min || num > max) {
       throw new RangeError(`Monitor gain must be between ${min} and ${max} dB.`);
     }
-    const target = Math.round(num);
+    const { targetDb, clamped, limitDb } = this.#enforceGainLimit(Math.round(num), {
+      kind: 'monitor',
+      source,
+      min,
+      max,
+      forceClamp,
+    });
+    const target = Math.round(targetDb);
     await this.driver.writeGain(ctrl.ono, target);
     const check = await verifyReadback(() => this.driver.readGain(ctrl.ono), (g) => Math.abs(g.value - target) <= 0.5);
     if (!check.ok) {
@@ -549,15 +608,22 @@ export class DeviceStateManager extends EventEmitter {
     this.state.monitor.gain = verified.value;
     this.#markComm();
     this.emit('stateChanged', this.getSnapshot());
-    return { gain: verified.value, min, max };
+    return { gain: verified.value, min, max, clamped, ...(limitDb !== null ? { limitDb } : {}) };
   }
 
-  async adjustMonitorGain(deltaDb) {
+  async adjustMonitorGain(deltaDb, { source = 'internal' } = {}) {
     this.#assertReady();
     if (this.state.monitor.gain === null) await this.refreshMonitor();
     const { min, max } = this.state.monitor.gainRange;
-    const next = Math.max(min, Math.min(max, (this.state.monitor.gain ?? -40) + Number(deltaDb)));
-    return this.setMonitorGain(next);
+    const delta = Number(deltaDb);
+    const current = this.state.monitor.gain ?? -40;
+    // Allow turning volume DOWN even if hardware is currently above the safety limit
+    if (delta < 0) {
+      const next = Math.max(min, Math.min(max, current + delta));
+      return this.setMonitorGain(next, { source: 'internal' });
+    }
+    const next = Math.max(min, Math.min(max, current + delta));
+    return this.setMonitorGain(next, { source, forceClamp: true });
   }
 
   async setMonitorMute(muted) {
@@ -610,7 +676,7 @@ export class DeviceStateManager extends EventEmitter {
     return this.setMonitorDim(!current);
   }
 
-  async setHeadphoneGain(headphoneId, valueDb) {
+  async setHeadphoneGain(headphoneId, valueDb, { source = 'internal' } = {}) {
     this.#assertReady();
     const hp = (this.capabilities.headphones || []).find(
       (h) => h.id === headphoneId || h.name.toLowerCase() === String(headphoneId).toLowerCase(),
@@ -620,7 +686,13 @@ export class DeviceStateManager extends EventEmitter {
     if (!Number.isFinite(num) || num < hp.min || num > hp.max) {
       throw new RangeError(`${hp.name} gain must be between ${hp.min} and ${hp.max} dB.`);
     }
-    const target = Math.round(num);
+    const { targetDb, clamped, limitDb } = this.#enforceGainLimit(Math.round(num), {
+      kind: 'headphone',
+      source,
+      min: hp.min,
+      max: hp.max,
+    });
+    const target = Math.round(targetDb);
     for (const ono of hp.gainOnos) {
       await this.driver.writeGain(ono, target);
     }
@@ -633,10 +705,10 @@ export class DeviceStateManager extends EventEmitter {
     if (entry) entry.gain = verified.value;
     this.#markComm();
     this.emit('stateChanged', this.getSnapshot());
-    return { id: hp.id, name: hp.name, gain: verified.value, min: hp.min, max: hp.max };
+    return { id: hp.id, name: hp.name, gain: verified.value, min: hp.min, max: hp.max, clamped, ...(limitDb !== null ? { limitDb } : {}) };
   }
 
-  async setOutputGain(outputIndex, valueDb) {
+  async setOutputGain(outputIndex, valueDb, { source = 'internal' } = {}) {
     this.#assertReady();
     const out = (this.capabilities.outputs || []).find((o) => o.index === Number(outputIndex));
     if (!out || !out.controls?.Gain) {
@@ -648,7 +720,13 @@ export class DeviceStateManager extends EventEmitter {
     if (!Number.isFinite(num) || num < min || num > max) {
       throw new RangeError(`Output ${outputIndex} gain must be between ${min} and ${max} dB.`);
     }
-    const target = Math.round(num);
+    const { targetDb, clamped, limitDb } = this.#enforceGainLimit(Math.round(num), {
+      kind: 'output',
+      source,
+      min,
+      max,
+    });
+    const target = Math.round(targetDb);
     await this.driver.writeGain(out.controls.Gain.ono, target);
     const check = await verifyReadback(() => this.driver.readGain(out.controls.Gain.ono), (g) => Math.abs(g.value - target) <= 0.5);
     if (!check.ok) {
@@ -659,7 +737,7 @@ export class DeviceStateManager extends EventEmitter {
     if (existing) existing.gain = verified.value;
     this.#markComm();
     this.emit('stateChanged', this.getSnapshot());
-    return { index: out.index, name: out.name, gain: verified.value, min, max };
+    return { index: out.index, name: out.name, gain: verified.value, min, max, clamped, ...(limitDb !== null ? { limitDb } : {}) };
   }
 
   async updateInput(inputIndex, changes, { confirmPhantomPower = false } = {}) {

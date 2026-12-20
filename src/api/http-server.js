@@ -159,16 +159,24 @@ export class RestApiServer {
       return sendJson(res, 200, { monitorProfiles: updated });
     }
 
-    // --- Monitor Gain, Mute, Dim ---
+    // --- Monitor Gain, Mute, Dim & Safety Limits ---
+    if (method === 'GET' && path === '/api/v1/monitor/limits') {
+      return sendJson(res, 200, { safety: config.safety });
+    }
+    if (method === 'PUT' && path === '/api/v1/monitor/limits') {
+      const body = await readJson(req);
+      const updated = await this.service.updateConfig({ safety: body.safety ?? body });
+      return sendJson(res, 200, { safety: updated.safety });
+    }
     if (method === 'PUT' && path === '/api/v1/monitor/gain') {
       const body = await readJson(req);
       if (body.delta !== undefined) {
-        return sendJson(res, 200, await this.service.adjustMonitorGain(Number(body.delta)));
+        return sendJson(res, 200, await this.service.adjustMonitorGain(Number(body.delta), { source: 'api' }));
       }
       if (body.gain === undefined && body.value === undefined) {
         return sendJson(res, 400, { error: 'Body must contain numeric "gain" or "delta".' });
       }
-      return sendJson(res, 200, await this.service.setMonitorGain(Number(body.gain ?? body.value)));
+      return sendJson(res, 200, await this.service.setMonitorGain(Number(body.gain ?? body.value), { source: 'api' }));
     }
     if (method === 'PUT' && path === '/api/v1/monitor/mute') {
       const body = await readJson(req);
@@ -203,7 +211,7 @@ export class RestApiServer {
       if (body.gain === undefined && body.value === undefined) {
         return sendJson(res, 400, { error: 'Body must contain numeric "gain".' });
       }
-      const result = await this.service.setHeadphoneGain(decodeURIComponent(hpMatch[1]), Number(body.gain ?? body.value));
+      const result = await this.service.setHeadphoneGain(decodeURIComponent(hpMatch[1]), Number(body.gain ?? body.value), { source: 'api' });
       return sendJson(res, 200, result);
     }
 
@@ -232,7 +240,7 @@ export class RestApiServer {
       if (body.gain === undefined && body.value === undefined) {
         return sendJson(res, 400, { error: 'Body must contain numeric "gain".' });
       }
-      const result = await this.service.stateManager.setOutputGain(Number(outputMatch[1]), Number(body.gain ?? body.value));
+      const result = await this.service.stateManager.setOutputGain(Number(outputMatch[1]), Number(body.gain ?? body.value), { source: 'api' });
       return sendJson(res, 200, result);
     }
 

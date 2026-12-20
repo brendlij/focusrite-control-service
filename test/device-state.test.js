@@ -157,3 +157,64 @@ test('blocks enabling 48V phantom power without explicit user confirmation', asy
   assert.equal(updated.phantomPower, true);
   assert.equal(hw.in1Phantom, true);
 });
+
+test('enforces configurable volume safety limits (reject, clamp, per-source toggles, and soft-clamp on step up)', async () => {
+  const { hw, driver, capabilities } = createMockHardware();
+  const mgr = new DeviceStateManager({
+    safetyConfig: {
+      enabled: true,
+      maxMonitorGainDb: -15,
+      maxHeadphoneGainDb: -20,
+      maxOutputGainDb: -10,
+      applyToApi: true,
+      applyToMqtt: true,
+      applyToTray: false,
+      behavior: 'reject',
+    },
+  });
+  mgr.attach({ driver, capabilities });
+  await mgr.refreshFull();
+
+  // API request above -15 dB is rejected without touching hardware
+  await assert.rejects(
+    () => mgr.setMonitorGain(-5, { source: 'api' }),
+    (err) => err.code === 'VOLUME_LIMIT_EXCEEDED' && err.limitDb === -15,
+  );
+  assert.equal(hw.gain, -25);
+
+  // MQTT request above -15 dB is also rejected
+  await assert.rejects(
+    () => mgr.setMonitorGain(0, { source: 'mqtt' }),
+    (err) => err.code === 'VOLUME_LIMIT_EXCEEDED',
+  );
+
+  // Headphone limit (-20 dB) is enforced on API
+  await assert.rejects(
+    () => mgr.setHeadphoneGain('headphones-1', -5, { source: 'api' }),
+    (err) => err.code === 'VOLUME_LIMIT_EXCEEDED' && err.limitDb === -20,
+  );
+
+  // Tray is excluded when applyToTray is false
+  const trayRes = await mgr.setMonitorGain(-10, { source: 'tray' });
+  assert.equal(trayRes.gain, -10);
+
+  // Turning DOWN via API still works even when hardware is currently above the limit
+  const downRes = await mgr.adjustMonitorGain(-2, { source: 'api' });
+  assert.equal(downRes.gain, -12);
+
+  // Clamp mode caps writes softly instead of rejecting
+  mgr.setSafetyConfig({
+    enabled: true,
+    maxMonitorGainDb: -15,
+    maxHeadphoneGainDb: -20,
+    maxOutputGainDb: -10,
+    applyToApi: true,
+    applyToMqtt: true,
+    applyToTray: true,
+    behavior: 'clamp',
+  });
+  const clamped = await mgr.setMonitorGain(0, { source: 'mqtt' });
+  assert.equal(clamped.gain, -15);
+  assert.equal(clamped.clamped, true);
+  assert.equal(hw.gain, -15);
+});

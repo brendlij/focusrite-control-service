@@ -33,6 +33,7 @@ test('generates Home Assistant MQTT Discovery entities including ALT switch for 
     baseTopic: 'focusrite/scarlett',
     deviceInfo: { productName: 'Scarlett 18i20 4th Gen', serialNumber: 'S0TEST00000001', firmwareVersion: '4.0.2827' },
     gainRange: { min: -127, max: 0 },
+    safetyConfig: { enabled: true, applyToMqtt: true, maxMonitorGainDb: -12 },
   });
 
   const altSwitch = payloads.find((p) => p.topic.includes('/switch/') && p.topic.includes('monitor_alt'));
@@ -49,7 +50,7 @@ test('generates Home Assistant MQTT Discovery entities including ALT switch for 
 
   assert.ok(volumeNumber);
   assert.equal(volumeNumber.payload.min, -127);
-  assert.equal(volumeNumber.payload.max, 0);
+  assert.equal(volumeNumber.payload.max, -12);
 });
 
 test('MQTT bridge only publishes confirmed hardware state and rejects failed hardware writes', async () => {

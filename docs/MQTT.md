@@ -17,6 +17,8 @@ MQTT support is optional and disabled by default (`mqtt.enabled: false`). The `m
 | `focusrite/scarlett/monitor/dim/state` | Publish (retained) | `ON` / `OFF` |
 | `focusrite/scarlett/monitor/dim/set` | Subscribe | `ON` / `OFF` / `TOGGLE` |
 
+> **Volume Safety Limit:** When `safety.enabled` and `safety.applyToMqtt` are enabled (default: `-10 dB`), both incoming `monitor/volume/set` commands and the Home Assistant Discovery `number` slider `max` value are capped/enforced at `safety.maxMonitorGainDb` so accidental full-scale (`0 dB`) commands cannot blast your monitors.
+
 > **Hardware-Confirmed Reporting:** A command received on any `.../set` topic is NEVER echoed to `.../state` until the Scarlett hardware confirms the change via AES70 readback.
 
 ## Home Assistant MQTT Discovery & Apple HomeKit / Siri

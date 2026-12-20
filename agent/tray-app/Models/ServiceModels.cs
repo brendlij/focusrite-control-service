@@ -182,6 +182,7 @@ public sealed class ServiceConfigDto
 {
     [JsonPropertyName("fc2")] public Fc2ConfigDto? Fc2 { get; set; }
     [JsonPropertyName("monitorProfiles")] public MonitorProfilesDto? MonitorProfiles { get; set; }
+    [JsonPropertyName("safety")] public SafetyConfigDto? Safety { get; set; }
     [JsonPropertyName("polling")] public PollingConfigDto? Polling { get; set; }
     [JsonPropertyName("reconnect")] public ReconnectConfigDto? Reconnect { get; set; }
     [JsonPropertyName("api")] public ApiConfigDto? Api { get; set; }
@@ -211,6 +212,18 @@ public sealed class MonitorProfilesDto
 {
     [JsonPropertyName("main")] public MonitorProfileEntryDto Main { get; set; } = new() { Position = 0, Name = "Main" };
     [JsonPropertyName("alt")] public MonitorProfileEntryDto Alt { get; set; } = new() { Position = 1, Name = "ALT" };
+}
+
+public sealed class SafetyConfigDto
+{
+    [JsonPropertyName("enabled")] public bool Enabled { get; set; } = true;
+    [JsonPropertyName("maxMonitorGainDb")] public double MaxMonitorGainDb { get; set; } = -10;
+    [JsonPropertyName("maxHeadphoneGainDb")] public double MaxHeadphoneGainDb { get; set; } = -10;
+    [JsonPropertyName("maxOutputGainDb")] public double MaxOutputGainDb { get; set; } = 0;
+    [JsonPropertyName("applyToApi")] public bool ApplyToApi { get; set; } = true;
+    [JsonPropertyName("applyToMqtt")] public bool ApplyToMqtt { get; set; } = true;
+    [JsonPropertyName("applyToTray")] public bool ApplyToTray { get; set; } = true;
+    [JsonPropertyName("behavior")] public string Behavior { get; set; } = "reject";
 }
 
 public sealed class PollingConfigDto
