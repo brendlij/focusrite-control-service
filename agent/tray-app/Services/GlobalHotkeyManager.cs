@@ -18,7 +18,30 @@ public sealed class GlobalHotkeyManager : IDisposable
     private readonly Dictionary<int, string> _registered = new();
     private int _nextId = 9000;
 
+    public bool IsSuspended { get; set; }
     public event Action<string>? HotkeyTriggered;
+
+    private static readonly HashSet<string> ReservedCombos = new(StringComparer.OrdinalIgnoreCase)
+    {
+        "Ctrl+C", "Ctrl+V", "Ctrl+X", "Ctrl+Z", "Ctrl+Y", "Ctrl+A", "Ctrl+S", "Ctrl+W", "Ctrl+T", "Ctrl+F",
+        "Alt+F4", "Alt+Tab", "Alt+Space", "Ctrl+Alt+Delete", "Ctrl+Shift+Escape",
+    };
+
+    public static bool IsReservedSystemCombo(string spec) => ReservedCombos.Contains(spec.Trim());
+
+    public static bool IsFunctionKeyF13ToF24(Key key) => key >= Key.F13 && key <= Key.F24;
+
+    public static bool IsModifierKey(Key key) => key is
+        Key.LeftCtrl or Key.RightCtrl or
+        Key.LeftAlt or Key.RightAlt or
+        Key.LeftShift or Key.RightShift or
+        Key.LWin or Key.RWin or Key.System;
+
+    public static string FormatKey(Key key)
+    {
+        if (key >= Key.D0 && key <= Key.D9) return ((int)(key - Key.D0)).ToString();
+        return key.ToString();
+    }
 
     [DllImport("user32.dll")] private static extern bool RegisterHotKey(IntPtr hWnd, int id, uint fsModifiers, uint vk);
     [DllImport("user32.dll")] private static extern bool UnregisterHotKey(IntPtr hWnd, int id);
@@ -129,6 +152,11 @@ public sealed class GlobalHotkeyManager : IDisposable
     {
         if (msg == WM_HOTKEY)
         {
+            if (IsSuspended)
+            {
+                handled = true;
+                return IntPtr.Zero;
+            }
             int id = wParam.ToInt32();
             if (_registered.TryGetValue(id, out var action))
             {

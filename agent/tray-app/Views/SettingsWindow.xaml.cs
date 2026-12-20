@@ -2,26 +2,38 @@ using System.Diagnostics;
 using System.IO;
 using System.Windows;
 using System.Windows.Controls;
+using System.Windows.Input;
+using System.Windows.Media;
 using FocusriteTray.Models;
 using FocusriteTray.Services;
 using Microsoft.Win32;
+using Brush = System.Windows.Media.Brush;
+using TextBox = System.Windows.Controls.TextBox;
 
 namespace FocusriteTray.Views;
 
 public partial class SettingsWindow : Window
 {
+    private const string DisabledLabel = "Disabled";
+    private const string RecordingPrompt = "Press shortcut… (Space to clear, Esc to cancel)";
+
     private readonly IpcClient _ipc;
     private readonly Fc2WindowManager _fc2;
+    private readonly GlobalHotkeyManager _hotkeys;
+    private readonly Dictionary<TextBox, string> _shortcutValues = new();
+    private TextBox? _recordingBox;
     private string? _logsDir;
     private string? _pendingServerKey;
     private string? _fc2ExePath;
 
-    public SettingsWindow(IpcClient ipc, Fc2WindowManager fc2)
+    public SettingsWindow(IpcClient ipc, Fc2WindowManager fc2, GlobalHotkeyManager hotkeys)
     {
         InitializeComponent();
         _ipc = ipc;
         _fc2 = fc2;
+        _hotkeys = hotkeys;
         SourceInitialized += (_, _) => ThemeManager.ApplyWindowChrome(this);
+        Closed += (_, _) => _hotkeys.IsSuspended = false;
     }
 
     private void Nav_Checked(object sender, RoutedEventArgs e)
@@ -73,11 +85,11 @@ public partial class SettingsWindow : Window
             MqttBaseTopicBox.Text = cfg.Mqtt?.BaseTopic ?? "focusrite/scarlett";
             MqttPrefixBox.Text = cfg.Mqtt?.DiscoveryPrefix ?? "homeassistant";
 
-            ShortcutVolUpBox.Text = cfg.Ui?.Shortcuts?.VolumeUp ?? "";
-            ShortcutVolDownBox.Text = cfg.Ui?.Shortcuts?.VolumeDown ?? "";
-            ShortcutMuteBox.Text = cfg.Ui?.Shortcuts?.ToggleMute ?? "";
-            ShortcutDimBox.Text = cfg.Ui?.Shortcuts?.ToggleDim ?? "";
-            ShortcutAltBox.Text = cfg.Ui?.Shortcuts?.ToggleAlt ?? "";
+            SetShortcutValue(ShortcutVolUpBox, cfg.Ui?.Shortcuts?.VolumeUp ?? "");
+            SetShortcutValue(ShortcutVolDownBox, cfg.Ui?.Shortcuts?.VolumeDown ?? "");
+            SetShortcutValue(ShortcutMuteBox, cfg.Ui?.Shortcuts?.ToggleMute ?? "");
+            SetShortcutValue(ShortcutDimBox, cfg.Ui?.Shortcuts?.ToggleDim ?? "");
+            SetShortcutValue(ShortcutAltBox, cfg.Ui?.Shortcuts?.ToggleAlt ?? "");
             VolumeStepBox.Text = (cfg.Ui?.VolumeStepDb ?? 2).ToString();
 
             StatePollBox.Text = (cfg.Polling?.StateIntervalMs ?? 5000).ToString();
@@ -210,11 +222,11 @@ public partial class SettingsWindow : Window
                 volumeStepDb = double.TryParse(VolumeStepBox.Text, out double vs) ? vs : 2.0,
                 shortcuts = new
                 {
-                    volumeUp = ShortcutVolUpBox.Text.Trim(),
-                    volumeDown = ShortcutVolDownBox.Text.Trim(),
-                    toggleMute = ShortcutMuteBox.Text.Trim(),
-                    toggleDim = ShortcutDimBox.Text.Trim(),
-                    toggleAlt = ShortcutAltBox.Text.Trim(),
+                    volumeUp = GetShortcutValue(ShortcutVolUpBox),
+                    volumeDown = GetShortcutValue(ShortcutVolDownBox),
+                    toggleMute = GetShortcutValue(ShortcutMuteBox),
+                    toggleDim = GetShortcutValue(ShortcutDimBox),
+                    toggleAlt = GetShortcutValue(ShortcutAltBox),
                 },
             },
             logging = new { level = logLevel },
@@ -233,10 +245,183 @@ public partial class SettingsWindow : Window
         }
     }
 
+    private void SetShortcutValue(TextBox box, string value)
+    {
+        string clean = value.Trim();
+        _shortcutValues[box] = clean;
+        box.Text = string.IsNullOrEmpty(clean) ? DisabledLabel : clean;
+        box.Foreground = string.IsNullOrEmpty(clean)
+            ? (Brush)FindResource("SecondaryText")
+            : (Brush)FindResource("PrimaryText");
+    }
+
+    private string GetShortcutValue(TextBox box)
+        => _shortcutValues.TryGetValue(box, out var v) ? v : "";
+
+    private void StopRecording(bool restorePrevious = true)
+    {
+        if (_recordingBox != null)
+        {
+            if (restorePrevious) SetShortcutValue(_recordingBox, GetShortcutValue(_recordingBox));
+            _recordingBox = null;
+        }
+        _hotkeys.IsSuspended = false;
+    }
+
+    private void ShortcutBox_Click(object sender, MouseButtonEventArgs e)
+    {
+        if (sender is not TextBox box) return;
+        e.Handled = true;
+        if (_recordingBox != null && _recordingBox != box) StopRecording(true);
+
+        _recordingBox = box;
+        _hotkeys.IsSuspended = true;
+        box.Focus();
+        box.Text = RecordingPrompt;
+        box.Foreground = (Brush)FindResource("AccentBrush");
+        ShortcutHintText.Text = "Listening… press a combination with Ctrl / Alt / Shift / Win (or F13–F24), or press Space to clear.";
+    }
+
+    private void ShortcutBox_PreviewKeyDown(object sender, System.Windows.Input.KeyEventArgs e)
+    {
+        if (sender is not TextBox box || _recordingBox != box) return;
+        e.Handled = true;
+
+        Key key = e.Key == Key.System ? e.SystemKey : e.Key;
+        if (key == Key.Escape)
+        {
+            StopRecording(true);
+            ShortcutHintText.Text = "Recording cancelled.";
+            Keyboard.ClearFocus();
+            return;
+        }
+
+        if ((key == Key.Space || key == Key.Back || key == Key.Delete) && Keyboard.Modifiers == ModifierKeys.None)
+        {
+            SetShortcutValue(box, "");
+            StopRecording(false);
+            ShortcutHintText.Text = "Shortcut cleared (disabled).";
+            Keyboard.ClearFocus();
+            return;
+        }
+
+        if (GlobalHotkeyManager.IsModifierKey(key)) return;
+
+        var mods = Keyboard.Modifiers;
+        if (mods == ModifierKeys.None && !GlobalHotkeyManager.IsFunctionKeyF13ToF24(key))
+        {
+            ShortcutHintText.Text = "Please include at least one modifier (Ctrl, Alt, Shift, or Win) to avoid interfering with normal typing.";
+            return;
+        }
+
+        var parts = new List<string>();
+        if (mods.HasFlag(ModifierKeys.Control)) parts.Add("Ctrl");
+        if (mods.HasFlag(ModifierKeys.Alt)) parts.Add("Alt");
+        if (mods.HasFlag(ModifierKeys.Shift)) parts.Add("Shift");
+        if (mods.HasFlag(ModifierKeys.Windows)) parts.Add("Win");
+        parts.Add(GlobalHotkeyManager.FormatKey(key));
+        string combo = string.Join("+", parts);
+
+        if (GlobalHotkeyManager.IsReservedSystemCombo(combo))
+        {
+            ShortcutHintText.Text = $"\"{combo}\" conflicts with standard Windows / app shortcuts. Try adding Shift or Alt (e.g. Ctrl+Alt+Shift+...).";
+            return;
+        }
+
+        SetShortcutValue(box, combo);
+        StopRecording(false);
+        ShortcutHintText.Text = $"Recorded \"{combo}\" — click Save Changes to apply.";
+        Keyboard.ClearFocus();
+    }
+
+    private void ShortcutBox_LostFocus(object sender, RoutedEventArgs e)
+    {
+        if (sender is TextBox box && _recordingBox == box)
+        {
+            StopRecording(true);
+        }
+    }
+
+    private void ClearShortcutBtn_Click(object sender, RoutedEventArgs e)
+    {
+        if (sender is not System.Windows.Controls.Button btn || btn.Tag is not string boxName) return;
+        if (FindName(boxName) is TextBox box)
+        {
+            if (_recordingBox == box) StopRecording(false);
+            SetShortcutValue(box, "");
+            ShortcutHintText.Text = "Shortcut cleared (disabled).";
+        }
+    }
+
+    private void ResetShortcutsBtn_Click(object sender, RoutedEventArgs e)
+    {
+        StopRecording(true);
+        SetShortcutValue(ShortcutVolUpBox, "Ctrl+Alt+Shift+Up");
+        SetShortcutValue(ShortcutVolDownBox, "Ctrl+Alt+Shift+Down");
+        SetShortcutValue(ShortcutMuteBox, "Ctrl+Alt+Shift+M");
+        SetShortcutValue(ShortcutDimBox, "Ctrl+Alt+Shift+D");
+        SetShortcutValue(ShortcutAltBox, "Ctrl+Alt+Shift+A");
+        ShortcutHintText.Text = "Restored conflict-free defaults (Ctrl+Alt+Shift+...). Click Save Changes to apply.";
+    }
+
+    private void SetMqttBadge(string text, string state)
+    {
+        MqttStatusBadge.Visibility = Visibility.Visible;
+        MqttStatusLabel.Text = text;
+        if (state == "ok")
+        {
+            MqttStatusBadge.Background = new SolidColorBrush(System.Windows.Media.Color.FromRgb(16, 62, 46));
+            MqttStatusBadge.BorderBrush = (Brush)FindResource("SuccessBrush");
+            MqttStatusLabel.Foreground = new SolidColorBrush(System.Windows.Media.Color.FromRgb(110, 231, 183));
+        }
+        else if (state == "error")
+        {
+            MqttStatusBadge.Background = (Brush)FindResource("AccentSoftBrush");
+            MqttStatusBadge.BorderBrush = (Brush)FindResource("AccentBrush");
+            MqttStatusLabel.Foreground = new SolidColorBrush(System.Windows.Media.Color.FromRgb(253, 164, 175));
+        }
+        else
+        {
+            MqttStatusBadge.Background = (Brush)FindResource("ControlBg");
+            MqttStatusBadge.BorderBrush = (Brush)FindResource("CardBorder");
+            MqttStatusLabel.Foreground = (Brush)FindResource("SecondaryText");
+        }
+    }
+
     private async void TestMqttBtn_Click(object sender, RoutedEventArgs e)
     {
-        var (ok, err, res) = await _ipc.SendCommandAsync("service.testMqtt");
-        MqttStatusLabel.Text = ok ? (res?.ToString() ?? "OK") : $"Error: {err}";
+        TestMqttBtn.IsEnabled = false;
+        SetMqttBadge("◌ Testing broker...", "pending");
+        try
+        {
+            var payload = new
+            {
+                host = MqttHostBox.Text.Trim(),
+                port = int.TryParse(MqttPortBox.Text, out int p) ? p : 1883,
+                tls = MqttTlsBox.IsChecked == true,
+                username = MqttUserBox.Text.Trim(),
+                password = MqttPassBox.Text,
+            };
+            var (ok, err, res) = await _ipc.SendCommandAsync("service.testMqtt", payload);
+            if (ok && res.HasValue && res.Value.TryGetProperty("connected", out var conn) && conn.GetBoolean())
+            {
+                long ms = res.Value.TryGetProperty("latencyMs", out var lat) ? lat.GetInt64() : 0;
+                SetMqttBadge($"✓ Connected ({ms} ms)", "ok");
+            }
+            else
+            {
+                string detail = err ?? "Connection failed";
+                if (res.HasValue && res.Value.TryGetProperty("error", out var rErr) && !string.IsNullOrWhiteSpace(rErr.GetString()))
+                {
+                    detail = rErr.GetString()!;
+                }
+                SetMqttBadge($"✕ {detail}", "error");
+            }
+        }
+        finally
+        {
+            TestMqttBtn.IsEnabled = true;
+        }
     }
 
     private async void AuthorizeKeyBtn_Click(object sender, RoutedEventArgs e)

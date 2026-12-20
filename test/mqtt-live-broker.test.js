@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import net from 'node:net';
-import { MqttBridge } from '../src/integrations/mqtt-bridge.js';
+import { MqttBridge, testMqttConnection } from '../src/integrations/mqtt-bridge.js';
 
 /**
  * Minimal real MQTT 3.1.1 TCP broker for testing the actual `mqtt` npm client
@@ -223,6 +223,16 @@ test('real mqtt npm client verifies LWT availability, retained state, HA discove
     await new Promise((r) => setTimeout(r, 150));
     assert.ok(broker.receivedPublishes.some((p) => p.topic === 'focusrite/scarlett/availability' && p.message === 'online' && p.retain));
     assert.ok(broker.receivedPublishes.some((p) => p.topic === 'focusrite/scarlett/monitor/alt/state' && p.message === 'ON' && p.retain));
+
+    // 5. Verify live testMqttConnection succeeds against running broker and fails cleanly on closed port
+    const okTest = await testMqttConnection({ host: '127.0.0.1', port, tls: false });
+    assert.equal(okTest.ok, true);
+    assert.equal(okTest.connected, true);
+    assert.equal(typeof okTest.latencyMs, 'number');
+
+    const badTest = await testMqttConnection({ host: '127.0.0.1', port: 1, tls: false }, { timeoutMs: 800 });
+    assert.equal(badTest.ok, false);
+    assert.equal(badTest.connected, false);
   } finally {
     await bridge.stop();
     await new Promise((resolve) => broker.server.close(() => resolve()));

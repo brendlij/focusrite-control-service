@@ -265,11 +265,11 @@ public sealed class MqttConfigDto
 
 public sealed class ShortcutsConfigDto
 {
-    [JsonPropertyName("volumeUp")] public string VolumeUp { get; set; } = "Ctrl+Alt+Up";
-    [JsonPropertyName("volumeDown")] public string VolumeDown { get; set; } = "Ctrl+Alt+Down";
-    [JsonPropertyName("toggleMute")] public string ToggleMute { get; set; } = "Ctrl+Alt+M";
-    [JsonPropertyName("toggleDim")] public string ToggleDim { get; set; } = "Ctrl+Alt+D";
-    [JsonPropertyName("toggleAlt")] public string ToggleAlt { get; set; } = "Ctrl+Alt+A";
+    [JsonPropertyName("volumeUp")] public string VolumeUp { get; set; } = "Ctrl+Alt+Shift+Up";
+    [JsonPropertyName("volumeDown")] public string VolumeDown { get; set; } = "Ctrl+Alt+Shift+Down";
+    [JsonPropertyName("toggleMute")] public string ToggleMute { get; set; } = "Ctrl+Alt+Shift+M";
+    [JsonPropertyName("toggleDim")] public string ToggleDim { get; set; } = "Ctrl+Alt+Shift+D";
+    [JsonPropertyName("toggleAlt")] public string ToggleAlt { get; set; } = "Ctrl+Alt+Shift+A";
 }
 
 public sealed class UiConfigDto

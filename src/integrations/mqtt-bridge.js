@@ -132,6 +132,78 @@ export function parseBooleanCommand(raw) {
   return null;
 }
 
+export async function testMqttConnection(mqttConfig, { timeoutMs = 5000, mqttConnectFn = null } = {}) {
+  if (!mqttConfig?.host || !String(mqttConfig.host).trim()) {
+    return { ok: false, connected: false, error: 'Broker host is required.' };
+  }
+  const port = Number(mqttConfig.port ?? 1883);
+  if (!Number.isInteger(port) || port < 1 || port > 65535) {
+    return { ok: false, connected: false, error: 'Port must be between 1 and 65535.' };
+  }
+
+  let connectFn = mqttConnectFn;
+  if (!connectFn) {
+    try {
+      const mod = await import('mqtt');
+      connectFn = mod.connect || mod.default?.connect;
+    } catch (error) {
+      return { ok: false, connected: false, error: `Optional "mqtt" package not installed: ${error.message}` };
+    }
+  }
+
+  const protocol = mqttConfig.tls ? 'mqtts' : 'mqtt';
+  const url = `${protocol}://${String(mqttConfig.host).trim()}:${port}`;
+  const startedAt = Date.now();
+
+  return new Promise((resolve) => {
+    let settled = false;
+    let client = null;
+    const finish = (result) => {
+      if (settled) return;
+      settled = true;
+      clearTimeout(timer);
+      try { client?.end(true); } catch {}
+      resolve(result);
+    };
+
+    const timer = setTimeout(() => {
+      finish({ ok: false, connected: false, broker: url, error: `Connection timed out after ${timeoutMs} ms.` });
+    }, timeoutMs);
+    timer.unref?.();
+
+    try {
+      client = connectFn(url, {
+        clientId: `${mqttConfig.clientId || 'focusrite-control-service'}-test-${Math.floor(Math.random() * 10000)}`,
+        username: mqttConfig.username || undefined,
+        password: mqttConfig.password || undefined,
+        rejectUnauthorized: mqttConfig.rejectUnauthorized !== false,
+        reconnectPeriod: 0,
+        connectTimeout: timeoutMs,
+      });
+
+      client.once('connect', () => {
+        finish({
+          ok: true,
+          connected: true,
+          broker: url,
+          latencyMs: Date.now() - startedAt,
+        });
+      });
+
+      client.once('error', (err) => {
+        finish({
+          ok: false,
+          connected: false,
+          broker: url,
+          error: err?.message || 'MQTT connection failed.',
+        });
+      });
+    } catch (err) {
+      finish({ ok: false, connected: false, broker: url, error: err?.message || 'MQTT connection failed.' });
+    }
+  });
+}
+
 export class MqttBridge {
   constructor({ config, safetyConfig = null, handlers, logger = null, mqttConnectFn = null } = {}) {
     this.config = config;

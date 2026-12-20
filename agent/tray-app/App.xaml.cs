@@ -255,7 +255,7 @@ public partial class App : Application
         _popup?.Hide();
         if (_settingsWindow == null || !_settingsWindow.IsLoaded)
         {
-            _settingsWindow = new SettingsWindow(_ipc!, _fc2!) { Icon = _iconRenderer?.CreateWindowIcon() };
+            _settingsWindow = new SettingsWindow(_ipc!, _fc2!, _hotkeys!) { Icon = _iconRenderer?.CreateWindowIcon() };
             _settingsWindow.Closed += (_, _) => _settingsWindow = null;
         }
         if (_latestOverview != null) _settingsWindow.LoadFromOverview(_latestOverview);

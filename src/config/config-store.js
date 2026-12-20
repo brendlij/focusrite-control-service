@@ -80,11 +80,11 @@ export const DEFAULT_CONFIG = Object.freeze({
     notifications: true,
     volumeStepDb: 2,
     shortcuts: {
-      volumeUp: 'Ctrl+Alt+Up',
-      volumeDown: 'Ctrl+Alt+Down',
-      toggleMute: 'Ctrl+Alt+M',
-      toggleDim: 'Ctrl+Alt+D',
-      toggleAlt: 'Ctrl+Alt+A',
+      volumeUp: 'Ctrl+Alt+Shift+Up',
+      volumeDown: 'Ctrl+Alt+Shift+Down',
+      toggleMute: 'Ctrl+Alt+Shift+M',
+      toggleDim: 'Ctrl+Alt+Shift+D',
+      toggleAlt: 'Ctrl+Alt+Shift+A',
     },
   },
   logging: {

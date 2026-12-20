@@ -17,7 +17,7 @@ import { CONNECTION_STATES, ConnectionStateMachine } from '../state/connection-f
 import { DeviceStateManager, createAes70Driver } from '../state/device-state.js';
 import { LocalIpcServer } from '../ipc/ipc-server.js';
 import { RestApiServer } from '../api/http-server.js';
-import { MqttBridge } from '../integrations/mqtt-bridge.js';
+import { MqttBridge, testMqttConnection } from '../integrations/mqtt-bridge.js';
 
 export class FocusriteControlService extends EventEmitter {
   constructor({ dataDir = null, dependencies = {} } = {}) {
@@ -608,7 +608,17 @@ export class FocusriteControlService extends EventEmitter {
       case 'service.reconnect': this.triggerReconnect('IPC reconnect'); return { ok: true };
       case 'service.rediscover': return this.rediscoverCapabilities();
       case 'service.authorizeServerKey': return this.authorizeServerKey(payload.serverPublicKey);
-      case 'service.testMqtt': return this.mqttBridge?.getStatus() || { enabled: false, connected: false };
+      case 'service.testMqtt': {
+        const currentMqtt = this.getConfig().mqtt;
+        const candidate = {
+          ...currentMqtt,
+          ...(payload && typeof payload === 'object' ? payload : {}),
+        };
+        if (candidate.password === '***REDACTED***') {
+          candidate.password = currentMqtt.password;
+        }
+        return testMqttConnection(candidate, { mqttConnectFn: this.dependencies.mqttConnectFn });
+      }
       case 'fc2.show': return { dispatched: this.ipcServer?.requestAgentCommand('show_fc2', {}) ?? false };
       case 'fc2.hide': return { dispatched: this.ipcServer?.requestAgentCommand('hide_fc2', {}) ?? false };
       case 'diagnostics.get': return this.getDiagnostics();

@@ -248,10 +248,15 @@
                                     </StackPanel>
                                 </Grid>
 
-                                <StackPanel Orientation="Horizontal">
-                                    <Button Content="Test MQTT Connection" Style="{StaticResource PillButton}" Click="TestMqttBtn_Click"/>
-                                    <TextBlock x:Name="MqttStatusLabel" VerticalAlignment="Center" Margin="12,0,0,0"
-                                               Foreground="{DynamicResource SecondaryText}" FontSize="12"/>
+                                <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
+                                    <Button x:Name="TestMqttBtn" Content="Test MQTT Connection" Style="{StaticResource PillButton}" Click="TestMqttBtn_Click"/>
+                                    <Border x:Name="MqttStatusBadge" Visibility="Collapsed" CornerRadius="8"
+                                            Padding="10,5" Margin="12,0,0,0" VerticalAlignment="Center"
+                                            BorderThickness="1" Background="{DynamicResource ControlBg}"
+                                            BorderBrush="{DynamicResource CardBorder}">
+                                        <TextBlock x:Name="MqttStatusLabel" FontSize="12" FontWeight="SemiBold"
+                                                   Foreground="{DynamicResource PrimaryText}"/>
+                                    </Border>
                                 </StackPanel>
                             </StackPanel>
                         </Border>
@@ -289,28 +294,101 @@
                     <!-- SHORTCUTS -->
                     <StackPanel x:Name="PanelShortcuts" Visibility="Collapsed">
                         <TextBlock Text="Global Shortcuts" Style="{StaticResource SectionTitle}"/>
-                        <TextBlock Text="System-wide hotkeys (e.g. Ctrl+Alt+Up). Leave empty to disable a shortcut."
-                                   Style="{StaticResource SectionSubtitle}"/>
+                        <TextBlock Text="Click any shortcut box and press your key combination to record. Press Space or Backspace to clear/disable, Esc to cancel."
+                                   Style="{StaticResource SectionSubtitle}" TextWrapping="Wrap"/>
 
                         <Border Style="{StaticResource SettingCard}">
                             <StackPanel>
                                 <TextBlock Text="Volume Up" Style="{StaticResource FieldLabel}"/>
-                                <TextBox x:Name="ShortcutVolUpBox" Margin="0,0,0,10"/>
+                                <Grid Margin="0,0,0,12">
+                                    <Grid.ColumnDefinitions>
+                                        <ColumnDefinition Width="*"/>
+                                        <ColumnDefinition Width="8"/>
+                                        <ColumnDefinition Width="Auto"/>
+                                    </Grid.ColumnDefinitions>
+                                    <TextBox x:Name="ShortcutVolUpBox" IsReadOnly="True" Cursor="Hand" FontFamily="Consolas"
+                                             PreviewMouseLeftButtonDown="ShortcutBox_Click"
+                                             PreviewKeyDown="ShortcutBox_PreviewKeyDown"
+                                             LostKeyboardFocus="ShortcutBox_LostFocus"/>
+                                    <Button Grid.Column="2" Content="✕" ToolTip="Clear shortcut" Padding="10,6"
+                                            Style="{StaticResource PillButton}" Tag="ShortcutVolUpBox" Click="ClearShortcutBtn_Click"/>
+                                </Grid>
 
                                 <TextBlock Text="Volume Down" Style="{StaticResource FieldLabel}"/>
-                                <TextBox x:Name="ShortcutVolDownBox" Margin="0,0,0,10"/>
+                                <Grid Margin="0,0,0,12">
+                                    <Grid.ColumnDefinitions>
+                                        <ColumnDefinition Width="*"/>
+                                        <ColumnDefinition Width="8"/>
+                                        <ColumnDefinition Width="Auto"/>
+                                    </Grid.ColumnDefinitions>
+                                    <TextBox x:Name="ShortcutVolDownBox" IsReadOnly="True" Cursor="Hand" FontFamily="Consolas"
+                                             PreviewMouseLeftButtonDown="ShortcutBox_Click"
+                                             PreviewKeyDown="ShortcutBox_PreviewKeyDown"
+                                             LostKeyboardFocus="ShortcutBox_LostFocus"/>
+                                    <Button Grid.Column="2" Content="✕" ToolTip="Clear shortcut" Padding="10,6"
+                                            Style="{StaticResource PillButton}" Tag="ShortcutVolDownBox" Click="ClearShortcutBtn_Click"/>
+                                </Grid>
 
                                 <TextBlock Text="Toggle Mute" Style="{StaticResource FieldLabel}"/>
-                                <TextBox x:Name="ShortcutMuteBox" Margin="0,0,0,10"/>
+                                <Grid Margin="0,0,0,12">
+                                    <Grid.ColumnDefinitions>
+                                        <ColumnDefinition Width="*"/>
+                                        <ColumnDefinition Width="8"/>
+                                        <ColumnDefinition Width="Auto"/>
+                                    </Grid.ColumnDefinitions>
+                                    <TextBox x:Name="ShortcutMuteBox" IsReadOnly="True" Cursor="Hand" FontFamily="Consolas"
+                                             PreviewMouseLeftButtonDown="ShortcutBox_Click"
+                                             PreviewKeyDown="ShortcutBox_PreviewKeyDown"
+                                             LostKeyboardFocus="ShortcutBox_LostFocus"/>
+                                    <Button Grid.Column="2" Content="✕" ToolTip="Clear shortcut" Padding="10,6"
+                                            Style="{StaticResource PillButton}" Tag="ShortcutMuteBox" Click="ClearShortcutBtn_Click"/>
+                                </Grid>
 
                                 <TextBlock Text="Toggle Dim" Style="{StaticResource FieldLabel}"/>
-                                <TextBox x:Name="ShortcutDimBox" Margin="0,0,0,10"/>
+                                <Grid Margin="0,0,0,12">
+                                    <Grid.ColumnDefinitions>
+                                        <ColumnDefinition Width="*"/>
+                                        <ColumnDefinition Width="8"/>
+                                        <ColumnDefinition Width="Auto"/>
+                                    </Grid.ColumnDefinitions>
+                                    <TextBox x:Name="ShortcutDimBox" IsReadOnly="True" Cursor="Hand" FontFamily="Consolas"
+                                             PreviewMouseLeftButtonDown="ShortcutBox_Click"
+                                             PreviewKeyDown="ShortcutBox_PreviewKeyDown"
+                                             LostKeyboardFocus="ShortcutBox_LostFocus"/>
+                                    <Button Grid.Column="2" Content="✕" ToolTip="Clear shortcut" Padding="10,6"
+                                            Style="{StaticResource PillButton}" Tag="ShortcutDimBox" Click="ClearShortcutBtn_Click"/>
+                                </Grid>
 
                                 <TextBlock Text="Toggle ALT Monitor Group" Style="{StaticResource FieldLabel}"/>
-                                <TextBox x:Name="ShortcutAltBox" Margin="0,0,0,12"/>
+                                <Grid Margin="0,0,0,14">
+                                    <Grid.ColumnDefinitions>
+                                        <ColumnDefinition Width="*"/>
+                                        <ColumnDefinition Width="8"/>
+                                        <ColumnDefinition Width="Auto"/>
+                                    </Grid.ColumnDefinitions>
+                                    <TextBox x:Name="ShortcutAltBox" IsReadOnly="True" Cursor="Hand" FontFamily="Consolas"
+                                             PreviewMouseLeftButtonDown="ShortcutBox_Click"
+                                             PreviewKeyDown="ShortcutBox_PreviewKeyDown"
+                                             LostKeyboardFocus="ShortcutBox_LostFocus"/>
+                                    <Button Grid.Column="2" Content="✕" ToolTip="Clear shortcut" Padding="10,6"
+                                            Style="{StaticResource PillButton}" Tag="ShortcutAltBox" Click="ClearShortcutBtn_Click"/>
+                                </Grid>
 
-                                <TextBlock Text="Volume Step (dB)" Style="{StaticResource FieldLabel}"/>
-                                <TextBox x:Name="VolumeStepBox" Width="110" HorizontalAlignment="Left"/>
+                                <TextBlock x:Name="ShortcutHintText" Text="" Foreground="{DynamicResource SecondaryText}"
+                                           FontSize="11.5" Margin="0,0,0,12"/>
+
+                                <Grid>
+                                    <Grid.ColumnDefinitions>
+                                        <ColumnDefinition Width="Auto"/>
+                                        <ColumnDefinition Width="*"/>
+                                    </Grid.ColumnDefinitions>
+                                    <StackPanel>
+                                        <TextBlock Text="Volume Step (dB)" Style="{StaticResource FieldLabel}"/>
+                                        <TextBox x:Name="VolumeStepBox" Width="110" HorizontalAlignment="Left"/>
+                                    </StackPanel>
+                                    <Button Grid.Column="1" Content="Reset to Safe Defaults" Style="{StaticResource PillButton}"
+                                            HorizontalAlignment="Right" VerticalAlignment="Bottom" Click="ResetShortcutsBtn_Click"/>
+                                </Grid>
                             </StackPanel>
                         </Border>
                     </StackPanel>
